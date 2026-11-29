@@ -246,7 +246,7 @@ function CoreInstructionsSection({ agentId }: { agentId: AgentId }) {
                     </Button>
                   }
                   title="Unify core instructions across all agents?"
-                  description="All AI agents (Claude, Antigravity, Cursor, Codex, Gemini, Hermes) will share a single AGENTS.md document via symlinks."
+                  description="All AI agents (Claude, Antigravity, Cursor, Codex, Gemini) will share a single AGENTS.md document via symlinks."
                   effects={[
                     "Creates a unified central instructions file if not already present.",
                     "Replaces agent-specific files with symlinks so any edit synchronizes to all agents automatically.",

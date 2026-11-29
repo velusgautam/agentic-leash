@@ -102,6 +102,5 @@ export const AGENT_LABELS: Record<string, string> = {
   gemini: "Gemini CLI",
   antigravity: "Antigravity",
   agy: "Antigravity",
-  hermes: "Hermes",
   "t3-code": "T3 Code",
 };

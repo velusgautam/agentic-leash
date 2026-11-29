@@ -1,4 +1,4 @@
-const ROOTS = new Set(["claude", "cursor-agent", "codex", "gemini", "antigravity", "agy", "hermes", "opencode"]);
+const ROOTS = new Set(["claude", "cursor-agent", "codex", "gemini", "antigravity", "agy", "opencode"]);
 
 // cursor-agent is a bash wrapper that execs a bundled node from its versions dir.
 export function rootOf(path: string): string | undefined {

@@ -18,14 +18,10 @@ function historyFiles(dir: string): string[] {
 
 export function uninstallLeftovers(options: LeftoverOptions): string[] {
   const home = options.home;
-  const hermesHooks = join(home, ".hermes/agent-hooks");
-  const hermesShared = existsSync(hermesHooks) && readdirSync(hermesHooks).some((name) => !name.startsWith("agentic-leash."));
   const library = (path: string) => join(home, "Library", path);
 
   return [
     ...writtenBackups(home),
-    join(hermesHooks, "agentic-leash.sh"),
-    ...(hermesShared ? [] : [hermesHooks]),
     leashDir(home),
     options.userData,
     ...(options.historyDir === options.systemHistory ? [] : historyFiles(options.historyDir)),

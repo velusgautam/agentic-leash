@@ -16,12 +16,12 @@ export interface SetupStatus {
   ready: boolean;
 }
 
-const HOOK_IDS = new Set(["claude-code", "cursor", "codex", "gemini", "antigravity", "hermes"]);
+const HOOK_IDS = new Set(["claude-code", "cursor", "codex", "gemini", "antigravity"]);
 
-export function isHookAgent(id: string): id is "claude-code" | "cursor" | "codex" | "gemini" | "antigravity" | "hermes" {
+export function isHookAgent(id: string): id is "claude-code" | "cursor" | "codex" | "gemini" | "antigravity" {
   return HOOK_IDS.has(id);
 }
-const BANNER_IDS = new Set(["claude-code", "cursor", "codex", "gemini", "antigravity", "hermes"]);
+const BANNER_IDS = new Set(["claude-code", "cursor", "codex", "gemini", "antigravity"]);
 
 export const HISTORY_AGENT: Record<string, string> = {
   "claude-code": "claude",
@@ -29,7 +29,6 @@ export const HISTORY_AGENT: Record<string, string> = {
   codex: "codex",
   gemini: "gemini",
   antigravity: "antigravity",
-  hermes: "hermes",
 };
 
 function turnedOn(agent: SetupAgent): boolean {

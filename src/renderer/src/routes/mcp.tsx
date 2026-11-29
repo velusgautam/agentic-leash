@@ -26,7 +26,6 @@ export const CAPABILITY_AGENTS: { id: AgentId; label: string }[] = [
   { id: "cursor", label: "Cursor" },
   { id: "codex", label: "Codex" },
   { id: "gemini", label: "Gemini" },
-  { id: "hermes", label: "Hermes" },
 ];
 
 export function AgentFilterBar({

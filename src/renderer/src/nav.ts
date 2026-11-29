@@ -32,7 +32,6 @@ export const AGENT_NAV = [
   { id: "codex", label: "Codex" },
   { id: "gemini", label: "Gemini CLI" },
   { id: "antigravity", label: "Antigravity" },
-  { id: "hermes", label: "Hermes" },
 ] as const;
 
 export const SETTINGS_SECTIONS = [
