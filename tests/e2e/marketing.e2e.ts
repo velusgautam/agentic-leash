@@ -25,7 +25,6 @@ test("marketing screenshots", async () => {
     { pid: 1, exe: "/Users/ada/.local/bin/cursor-agent", source: "eslogger", sensitive: false, ts: now - 10000, agent: "cursor", kind: "write", path: "/Users/ada/Projects/leash/src/shared/grantView.ts", beforeBlob: before, afterBlob: after },
     { pid: 1, exe: "/Users/ada/.local/bin/codex", source: "eslogger", sensitive: false, ts: now - 9000, agent: "codex", kind: "exec", path: "/usr/bin/git" },
     { pid: 1, exe: "/Users/ada/.local/bin/gemini", source: "eslogger", sensitive: false, ts: now - 8000, agent: "gemini", kind: "read", path: "/Users/ada/Projects/leash/src/main/index.ts" },
-    { pid: 1, exe: "/Users/ada/.local/bin/hermes", source: "eslogger", sensitive: false, ts: now - 7000, agent: "hermes", kind: "create", path: "/Users/ada/Projects/leash/src/helper/net.ts" },
     { pid: 1, exe: desktop, source: "eslogger", sensitive: false, ts: now - 6000, agent: "claude-code", kind: "net", path: "api.anthropic.com:443" },
     { pid: 1, exe: cli, source: "eslogger", sensitive: true, ts: now - 5000, agent: "claude-code", kind: "read", path: "/Users/ada/.ssh/config" },
     { pid: 1, exe: desktop, source: "eslogger", sensitive: true, ts: now - 4000, agent: "claude-code", kind: "read", path: "/Users/ada/.aws/credentials" },
@@ -123,8 +122,6 @@ test("walkthrough frames", async () => {
   writeFileSync(join(home, ".codex/config.toml"), "");
   mkdirSync(join(home, ".gemini"), { recursive: true });
   writeFileSync(join(home, ".gemini/settings.json"), "{}\n");
-  mkdirSync(join(home, ".hermes"), { recursive: true });
-  writeFileSync(join(home, ".hermes/config.yaml"), "");
   const dir = mkdtempSync(join(tmpdir(), "al-walk-"));
   const db = openHistoryDb(join(dir, "history.db"));
   const cli = "/Users/ada/.local/bin/claude";
@@ -173,7 +170,6 @@ test("walkthrough frames", async () => {
 
   add([
     { exe: "/Users/ada/.local/bin/gemini", agent: "gemini", kind: "read", path: "/Users/ada/Projects/leash/src/main/index.ts" },
-    { exe: "/Users/ada/.local/bin/hermes", agent: "hermes", kind: "create", path: "/Users/ada/Projects/leash/src/helper/net.ts" },
     { exe: desktop, agent: "claude", kind: "net", path: "api.anthropic.com:443" },
     { exe: "/Users/ada/.local/bin/cursor-agent", agent: "cursor-agent", kind: "read", path: "/Users/ada/Projects/leash/src/shared/grantView.ts" },
   ]);

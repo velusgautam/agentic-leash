@@ -15,6 +15,7 @@ import { SetupButton } from "~/components/SetupButton";
 import { isHookAgent } from "../../../shared/setup";
 import { useSetup } from "~/components/useSetup";
 import { Button } from "~/components/ui/button";
+import { Select, type SelectOption } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
 import { toast } from "~/components/ui/toast";
 import { useAppInfo } from "~/components/useAppInfo";
@@ -29,6 +30,14 @@ import { DEFAULT_APPEARANCE, readAppearance, saveAppearance, type AppearancePref
 import { PALETTES, paletteSwatch } from "../../../shared/palettes";
 import { v11Bridge } from "~/lib/v11Bridge";
 import { GuardToggles, SecureAreasManager } from "./grants";
+
+const END_OF_DAY_OPTIONS: SelectOption[] = Array.from({ length: 12 }, (_, index) => {
+  const hour = index + 12;
+  return {
+    value: String(hour),
+    label: new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: "numeric" }),
+  };
+});
 
 function General() {
   const [login, setLogin] = useState<OpenAtLoginState | null>(null);
@@ -150,16 +159,13 @@ function General() {
         title="End of day"
         description="When an approval for Today ends. After this time, Today lasts until midnight."
         control={
-          <select
-            aria-label="End of day"
-            className="h-8 rounded-md border border-border bg-background px-2 text-sm"
-            value={prefs?.endOfDayHour ?? 19}
-            onChange={(event) => void window.leash.setApprovalPrefs({ endOfDayHour: Number(event.target.value) }).then(setPrefs)}
-          >
-            {Array.from({ length: 12 }, (_, index) => index + 12).map((hour) => (
-              <option key={hour} value={hour}>{new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: "numeric" })}</option>
-            ))}
-          </select>
+          <Select
+            ariaLabel="End of day"
+            size="md"
+            value={String(prefs?.endOfDayHour ?? 19)}
+            onValueChange={(next) => void window.leash.setApprovalPrefs({ endOfDayHour: Number(next) }).then(setPrefs)}
+            options={END_OF_DAY_OPTIONS}
+          />
         }
       />
     </SettingsSection>
@@ -227,7 +233,7 @@ function General() {
 }
 
 const UNINSTALL_EFFECTS = [
-  "Removes this app's hooks from Claude, Cursor, Codex, Gemini, Antigravity, and Hermes.",
+  "Removes this app's hooks from Claude, Cursor, Codex, Gemini, and Antigravity.",
   "Deletes the backup (.bak) files next to those agent configs.",
   "Removes the login item and the sweep agent.",
   "In the installed app, removes the history helper with its history database and log. macOS asks for your password.",
@@ -268,7 +274,7 @@ function UninstallApp() {
 function Agents() {
   const { status, run } = useSetup();
   const rows = (status?.agents ?? []).filter((agent) => agent.installed);
-  if (!rows.length) return <SettingsSection title="Agents"><SettingsRow title="No agents on this Mac" description="Claude, Cursor, Codex, Gemini, Antigravity, or Hermes shows up here once it is installed." /></SettingsSection>;
+  if (!rows.length) return <SettingsSection title="Agents"><SettingsRow title="No agents on this Mac" description="Claude, Cursor, Codex, Gemini, or Antigravity shows up here once it is installed." /></SettingsSection>;
   return (
     <SettingsSection title="Agents">
       {rows.map((agent) => {
@@ -276,9 +282,7 @@ function Agents() {
         const hookId = isHookAgent(agent.id) ? agent.id : null;
         const description = agent.id === "codex"
           ? "Off hides this agent and removes its hooks. After install, run /hooks in Codex and trust Agentic Leash."
-          : agent.id === "hermes"
-            ? "Off hides this agent and removes its hooks. Hermes asks once to allow this hook."
-            : hookId ? "Off hides this agent and removes its hooks." : "Off hides this agent. It has no hook install yet.";
+          : hookId ? "Off hides this agent and removes its hooks." : "Off hides this agent. It has no hook install yet.";
         return (
           <SettingsRow
             key={agent.id}
@@ -622,6 +626,11 @@ const CLEANUP: Record<CleanupMode, { label: string; effects: (days: number) => s
   all: { label: "Delete all history", effects: () => ["Deletes the history database and starts an empty one.", "Removes every file change, read, network event, and sensitive path record.", "This can't be undone."] },
 };
 
+const CLEANUP_OPTIONS: SelectOption<CleanupMode>[] = CLEANUP_MODES.map((value) => ({
+  value,
+  label: CLEANUP[value].label,
+}));
+
 const totalClass = "font-medium text-foreground";
 
 function SizeList({ title, rows }: { title: string; rows: { label: string; value: string; hint?: string; total?: boolean }[] }) {
@@ -759,9 +768,13 @@ function Storage() {
         description={<span aria-live="polite">{cleanupDescription}</span>}
         control={
           <>
-            <select aria-label="Cleanup" className="h-8 rounded-lg border border-border bg-background px-2 text-sm text-foreground" value={mode} onChange={(event) => setMode(event.target.value as CleanupMode)}>
-              {CLEANUP_MODES.map((value) => <option key={value} value={value}>{CLEANUP[value].label}</option>)}
-            </select>
+            <Select
+              ariaLabel="Cleanup"
+              size="md"
+              value={mode}
+              onValueChange={setMode}
+              options={CLEANUP_OPTIONS}
+            />
             {mode === "older" ? <DayField label="Remove older than days" value={olderDays} onCommit={setOlderDays} /> : null}
             {mode === "older" ? <span className="text-sm text-muted-foreground">days</span> : null}
             <ConfirmAction

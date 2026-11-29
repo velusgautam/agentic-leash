@@ -41,7 +41,6 @@ const CLI: Record<string, { agent: AgentId; name: string }> = {
   gemini: { agent: "gemini", name: "Gemini CLI" },
   agy: { agent: "antigravity", name: "Antigravity" },
   antigravity: { agent: "antigravity", name: "Antigravity" },
-  hermes: { agent: "hermes", name: "Hermes" },
 };
 
 export function parsePs(text: string): PsRow[] {

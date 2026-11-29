@@ -12,6 +12,7 @@ import { PageContainer, PageHeader, SettingsRow, SettingsSection } from "~/compo
 import { Button } from "~/components/ui/button";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "~/components/ui/empty";
 import { accessTone, Pill, verdictTone, type PillTone } from "~/components/ui/pill";
+import { Select, type SelectOption } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "~/components/ui/tabs";
 import { toast, toastRevoked } from "~/components/ui/toast";
@@ -56,20 +57,20 @@ function Agent({ agent }: { agent: string }) {
   );
 }
 
-const RULE_OPTIONS: { value: SecureAreaRule; label: string }[] = [
-  { value: "allow", label: "Allow" },
-  { value: "monitor", label: "Monitor" },
-  { value: "warn", label: "Warn" },
-  { value: "ask", label: "Ask" },
-  { value: "block", label: "Block" },
+const RULE_OPTIONS: SelectOption<SecureAreaRule>[] = [
+  { value: "allow", label: "Allow", dot: "emerald" },
+  { value: "monitor", label: "Monitor", dot: "sky" },
+  { value: "warn", label: "Warn", dot: "amber" },
+  { value: "ask", label: "Ask", dot: "amber" },
+  { value: "block", label: "Block", dot: "red" },
 ];
 
-const CONTENT_LANE_OPTIONS: { value: ContentGuardLane; label: string }[] = [
-  { value: "off", label: "Off" },
-  { value: "monitor", label: "Monitor" },
-  { value: "warn", label: "Warn" },
-  { value: "ask", label: "Ask" },
-  { value: "block", label: "Block" },
+const CONTENT_LANE_OPTIONS: SelectOption<ContentGuardLane>[] = [
+  { value: "off", label: "Off", dot: "muted" },
+  { value: "monitor", label: "Monitor", dot: "sky" },
+  { value: "warn", label: "Warn", dot: "amber" },
+  { value: "ask", label: "Ask", dot: "amber" },
+  { value: "block", label: "Block", dot: "red" },
 ];
 
 const CONTENT_CATEGORIES: {
@@ -284,17 +285,14 @@ export function GuardToggles({ onChanged }: { onChanged?: () => void }) {
             title={title}
             description={description}
             control={
-              <select
-                aria-label={`${title} guardrail`}
-                className="h-8 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+              <Select
+                ariaLabel={`${title} guardrail`}
+                size="default"
                 value={contentGuards?.[key] ?? "ask"}
                 disabled={!contentGuards}
-                onChange={(e) => updateContentGuard({ [key]: e.target.value as ContentGuardLane })}
-              >
-                {CONTENT_LANE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
+                onValueChange={(next) => updateContentGuard({ [key]: next })}
+                options={CONTENT_LANE_OPTIONS}
+              />
             }
           />
         ))}
@@ -555,29 +553,23 @@ export function SecureAreasManager({ compact = false }: { compact?: boolean }) {
             <div className="flex flex-wrap items-center gap-4 text-xs">
               <label className="flex items-center gap-2 text-muted-foreground">
                 Read
-                <select
-                  aria-label="New Secure Area read rule"
-                  className="h-8 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                <Select
+                  ariaLabel="New Secure Area read rule"
+                  size="default"
                   value={readRule}
-                  onChange={(e) => setReadRule(e.target.value as SecureAreaRule)}
-                >
-                  {RULE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
+                  onValueChange={setReadRule}
+                  options={RULE_OPTIONS}
+                />
               </label>
               <label className="flex items-center gap-2 text-muted-foreground">
                 Write
-                <select
-                  aria-label="New Secure Area write rule"
-                  className="h-8 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                <Select
+                  ariaLabel="New Secure Area write rule"
+                  size="default"
                   value={writeRule}
-                  onChange={(e) => setWriteRule(e.target.value as SecureAreaRule)}
-                >
-                  {RULE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
+                  onValueChange={setWriteRule}
+                  options={RULE_OPTIONS}
+                />
               </label>
               <span className="text-muted-foreground">{describeRule(readRule, "read")}</span>
             </div>
@@ -659,39 +651,35 @@ export function SecureAreasManager({ compact = false }: { compact?: boolean }) {
                       <div className="flex items-center gap-2">
                         <label className="flex items-center gap-1 text-xs text-muted-foreground">
                           <span>Read</span>
-                          <select
-                            aria-label={`${area.label} read rule`}
-                            className="h-7 rounded-md border border-border bg-background px-1.5 text-xs text-foreground"
-                            value={area.readRule}
+                          <Select
+                            ariaLabel={`${area.label} read rule`}
+                            size="sm"
+                            className="min-w-[104px]"
                             title={describeRule(area.readRule, "read")}
-                            onChange={(e) =>
+                            value={area.readRule}
+                            onValueChange={(next) =>
                               void window.leash
-                                .updateSecureArea(area.id, { readRule: e.target.value as SecureAreaRule })
+                                .updateSecureArea(area.id, { readRule: next })
                                 .then(setAreas)
                             }
-                          >
-                            {RULE_OPTIONS.map((opt) => (
-                              <option key={opt.value} value={opt.value}>{opt.label}</option>
-                            ))}
-                          </select>
+                            options={RULE_OPTIONS}
+                          />
                         </label>
                         <label className="flex items-center gap-1 text-xs text-muted-foreground">
                           <span>Write</span>
-                          <select
-                            aria-label={`${area.label} write rule`}
-                            className="h-7 rounded-md border border-border bg-background px-1.5 text-xs text-foreground"
-                            value={area.writeRule}
+                          <Select
+                            ariaLabel={`${area.label} write rule`}
+                            size="sm"
+                            className="min-w-[104px]"
                             title={describeRule(area.writeRule, "write")}
-                            onChange={(e) =>
+                            value={area.writeRule}
+                            onValueChange={(next) =>
                               void window.leash
-                                .updateSecureArea(area.id, { writeRule: e.target.value as SecureAreaRule })
+                                .updateSecureArea(area.id, { writeRule: next })
                                 .then(setAreas)
                             }
-                          >
-                            {RULE_OPTIONS.map((opt) => (
-                              <option key={opt.value} value={opt.value}>{opt.label}</option>
-                            ))}
-                          </select>
+                            options={RULE_OPTIONS}
+                          />
                         </label>
                         <Switch
                           aria-label={`Enable ${area.label}`}

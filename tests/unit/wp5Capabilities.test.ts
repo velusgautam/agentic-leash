@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -7,14 +7,6 @@ import {
   listCoreInstructions,
   unifyCoreInstructions,
 } from "../../src/main/capabilities/instructionsManager";
-import {
-  agentMcpPath,
-  deleteMcpServer,
-  filterMcpServersByAgent,
-  listMcpServers,
-  saveMcpServer,
-  toggleMcpForAgent,
-} from "../../src/main/capabilities/mcpManager";
 import {
   filterPluginsByAgent,
   getPluginDirs,
@@ -30,140 +22,13 @@ import {
   recordSkillUsage,
 } from "../../src/main/capabilities/skillsAnalytics";
 import {
-  AGENT_SKILL_PATHS,
   filterSkillsByAgent,
-  getSkillContent,
   getSkillUsageCount,
   listSkills,
-  overrideSkillForAgent,
-  resetSkillOverride,
   saveSkillContent,
   toggleSkillForAgent,
 } from "../../src/main/capabilities/skillsManager";
 import type { HookRequest } from "../../src/shared/types";
-
-describe("WP5: Hermes skills & MCP support", () => {
-  let testHome: string;
-
-  beforeEach(() => {
-    testHome = mkdtempSync(join(tmpdir(), "al-wp5-hermes-"));
-  });
-
-  afterEach(() => {
-    closeAnalyticsDb(testHome);
-    try {
-      rmSync(testHome, { recursive: true, force: true });
-    } catch {
-      /* ignore */
-    }
-  });
-
-  it("discovers, toggles, overrides, and resets skills in ~/.hermes/skills", () => {
-    expect(AGENT_SKILL_PATHS.hermes?.(testHome)).toBe(join(testHome, ".hermes/skills"));
-
-    // Native Hermes skill installed directly in ~/.hermes/skills
-    const hermesNativeDir = join(testHome, ".hermes/skills/hermes-native");
-    mkdirSync(hermesNativeDir, { recursive: true });
-    writeFileSync(
-      join(hermesNativeDir, "SKILL.md"),
-      "---\nname: Hermes Native\ndescription: Native Hermes skill\n---\n# Hermes Native\n",
-      "utf8",
-    );
-
-    // Canonical skill toggled for Hermes
-    saveSkillContent(
-      "shared-skill",
-      "---\nname: Shared Skill\ndescription: Shared across agents\n---\n# Shared\n",
-      undefined,
-      testHome,
-    );
-    toggleSkillForAgent("shared-skill", "hermes", true, testHome);
-
-    const hermesLink = join(testHome, ".hermes/skills/shared-skill");
-    expect(existsSync(hermesLink)).toBe(true);
-    expect(lstatSync(hermesLink).isSymbolicLink()).toBe(true);
-
-    const skills = listSkills(testHome);
-    const nativeItem = skills.find((s) => s.id === "hermes-native");
-    const sharedItem = skills.find((s) => s.id === "shared-skill");
-    expect(nativeItem?.enabledAgents).toContain("hermes");
-    expect(sharedItem?.enabledAgents).toContain("hermes");
-
-    // Override & reset for Hermes
-    overrideSkillForAgent("shared-skill", "hermes", testHome);
-    expect(listSkills(testHome).find((s) => s.id === "shared-skill")?.isOverriddenFor).toContain("hermes");
-
-    saveSkillContent("shared-skill", "# Hermes Override\n", "hermes", testHome);
-    expect(getSkillContent("shared-skill", "hermes", testHome)).toContain("# Hermes Override");
-
-    resetSkillOverride("shared-skill", "hermes", testHome);
-    expect(listSkills(testHome).find((s) => s.id === "shared-skill")?.isOverriddenFor).not.toContain("hermes");
-
-    // Toggle off
-    toggleSkillForAgent("shared-skill", "hermes", false, testHome);
-    expect(existsSync(hermesLink)).toBe(false);
-    expect(listSkills(testHome).find((s) => s.id === "shared-skill")?.enabledAgents).not.toContain("hermes");
-  });
-
-  it("discovers, saves, toggles, filters, and deletes MCP servers in ~/.hermes/mcp.json", () => {
-    expect(agentMcpPath("hermes", testHome)).toBe(join(testHome, ".hermes/mcp.json"));
-
-    // Pre-existing Hermes MCP server in ~/.hermes/mcp.json
-    const hermesMcpFile = join(testHome, ".hermes/mcp.json");
-    mkdirSync(join(testHome, ".hermes"), { recursive: true });
-    writeFileSync(
-      hermesMcpFile,
-      JSON.stringify({
-        mcpServers: {
-          "hermes-only": { command: "uvx", args: ["mcp-hermes"] },
-        },
-      }),
-      "utf8",
-    );
-
-    saveMcpServer(
-      {
-        name: "shared-mcp",
-        command: "npx",
-        args: ["-y", "@modelcontextprotocol/server-memory"],
-        enabledAgents: ["claude-code", "hermes"],
-      },
-      testHome,
-    );
-
-    const parsedHermes = JSON.parse(readFileSync(hermesMcpFile, "utf8"));
-    expect(parsedHermes.mcpServers["shared-mcp"]?.command).toBe("npx");
-    expect(parsedHermes.mcpServers["hermes-only"]?.command).toBe("uvx");
-
-    const servers = listMcpServers(testHome);
-    expect(servers.find((s) => s.name === "hermes-only")?.enabledAgents).toEqual(["hermes"]);
-    expect(servers.find((s) => s.name === "shared-mcp")?.enabledAgents).toEqual(
-      expect.arrayContaining(["claude-code", "hermes"]),
-    );
-
-    // Filter by agent
-    const hermesFiltered = filterMcpServersByAgent(servers, "hermes");
-    expect(hermesFiltered.map((s) => s.name)).toEqual(["hermes-only", "shared-mcp"]);
-    const cursorFiltered = filterMcpServersByAgent(servers, "cursor");
-    expect(cursorFiltered).toHaveLength(0);
-    expect(filterMcpServersByAgent(servers, "all")).toHaveLength(2);
-
-    // Toggle off for Hermes
-    toggleMcpForAgent("shared-mcp", "hermes", false, testHome);
-    const updatedHermes = JSON.parse(readFileSync(hermesMcpFile, "utf8"));
-    expect(updatedHermes.mcpServers["shared-mcp"]).toBeUndefined();
-    expect(listMcpServers(testHome).find((s) => s.name === "shared-mcp")?.enabledAgents).not.toContain("hermes");
-
-    // Toggle back on for Hermes
-    toggleMcpForAgent("shared-mcp", "hermes", true, testHome);
-    expect(listMcpServers(testHome).find((s) => s.name === "shared-mcp")?.enabledAgents).toContain("hermes");
-
-    // Delete removes from Hermes config too
-    deleteMcpServer("shared-mcp", testHome);
-    const afterDelete = JSON.parse(readFileSync(hermesMcpFile, "utf8"));
-    expect(afterDelete.mcpServers["shared-mcp"]).toBeUndefined();
-  });
-});
 
 describe("WP5: Multi-agent plugin discovery & filtering", () => {
   let testHome: string;
@@ -180,7 +45,7 @@ describe("WP5: Multi-agent plugin discovery & filtering", () => {
     }
   });
 
-  it("discovers plugins across Claude, Cursor, Codex, Hermes, and Gemini directories with source metadata", async () => {
+  it("discovers plugins across Claude, Cursor, Codex, and Gemini directories with source metadata", async () => {
     const dirs = getPluginDirs(testHome);
     expect(dirs).toEqual(
       expect.arrayContaining([
@@ -189,7 +54,6 @@ describe("WP5: Multi-agent plugin discovery & filtering", () => {
         join(testHome, ".claude/plugins"),
         join(testHome, ".cursor/plugins"),
         join(testHome, ".codex/plugins"),
-        join(testHome, ".hermes/plugins"),
       ]),
     );
 
@@ -215,13 +79,7 @@ describe("WP5: Multi-agent plugin discovery & filtering", () => {
     mkdirSync(codexPlugin, { recursive: true });
     writeFileSync(join(codexPlugin, "plugin.json"), JSON.stringify({ name: "codex-kit" }), "utf8");
 
-    // 4. Hermes direct plugin
-    const hermesPlugin = join(testHome, ".hermes/plugins/hermes-tools");
-    mkdirSync(join(hermesPlugin, "skills/hermes-helper"), { recursive: true });
-    writeFileSync(join(hermesPlugin, "plugin.json"), JSON.stringify({ name: "hermes-tools" }), "utf8");
-    writeFileSync(join(hermesPlugin, "skills/hermes-helper/SKILL.md"), "---\nname: Hermes Helper\n---\n", "utf8");
-
-    // 5. Antigravity plugin
+    // 4. Antigravity plugin
     const agyPlugin = join(testHome, ".gemini/config/plugins/agy-pack");
     mkdirSync(join(agyPlugin, "skills/agy-skill"), { recursive: true });
     writeFileSync(join(agyPlugin, "skills/agy-skill/SKILL.md"), "---\nname: Agy Skill\n---\n", "utf8");
@@ -229,7 +87,7 @@ describe("WP5: Multi-agent plugin discovery & filtering", () => {
     const plugins = listPlugins(testHome);
     // "cache" container folder must not appear as a bogus plugin
     expect(plugins.find((p) => p.name === "cache")).toBeUndefined();
-    expect(plugins).toHaveLength(5);
+    expect(plugins).toHaveLength(4);
 
     const claudeItem = plugins.find((p) => p.name === "claude-auth");
     expect(claudeItem?.sourceAgent).toBe("claude-code");
@@ -239,7 +97,6 @@ describe("WP5: Multi-agent plugin discovery & filtering", () => {
 
     expect(plugins.find((p) => p.name === "cursor-lint")?.sourceAgent).toBe("cursor");
     expect(plugins.find((p) => p.name === "codex-kit")?.sourceAgent).toBe("codex");
-    expect(plugins.find((p) => p.name === "hermes-tools")?.sourceAgent).toBe("hermes");
     expect(plugins.find((p) => p.name === "agy-pack")?.sourceAgent).toBe("antigravity");
 
     // Plugin skills also reflect their respective source agent rather than defaulting to antigravity
@@ -252,16 +109,15 @@ describe("WP5: Multi-agent plugin discovery & filtering", () => {
     expect(filterPluginsByAgent(plugins, "claude-code").map((p) => p.name)).toEqual(["claude-auth"]);
     expect(filterPluginsByAgent(plugins, "cursor").map((p) => p.name)).toEqual(["cursor-lint"]);
     expect(filterPluginsByAgent(plugins, "codex").map((p) => p.name)).toEqual(["codex-kit"]);
-    expect(filterPluginsByAgent(plugins, "hermes").map((p) => p.name)).toEqual(["hermes-tools"]);
     expect(filterPluginsByAgent(plugins, "antigravity").map((p) => p.name)).toEqual(["agy-pack"]);
 
-    // Enable claude-auth for hermes too and verify filtering picks it up
-    togglePluginForAgent("claude-auth", "hermes", true, testHome);
-    expect(isPluginEnabledForAgent("claude-auth", "hermes", testHome)).toBe(true);
+    // Enable claude-auth for codex too and verify filtering picks it up
+    togglePluginForAgent("claude-auth", "codex", true, testHome);
+    expect(isPluginEnabledForAgent("claude-auth", "codex", testHome)).toBe(true);
     const updatedPlugins = listPlugins(testHome);
-    expect(filterPluginsByAgent(updatedPlugins, "hermes").map((p) => p.name)).toEqual([
+    expect(filterPluginsByAgent(updatedPlugins, "codex").map((p) => p.name)).toEqual([
       "claude-auth",
-      "hermes-tools",
+      "codex-kit",
     ]);
 
     // Toggle claude-auth off for claude-code: enabledAgents drops claude-code, while sourceAgent still keeps it discoverable under Claude filter
@@ -299,16 +155,16 @@ describe("WP5: Per-agent skill usage breakdown, filtering, and instruction targe
     saveSkillContent("debug", "---\nname: Debug\n---\n# Debug\n", undefined, testHome);
 
     toggleSkillForAgent("refactor", "claude-code", true, testHome);
-    toggleSkillForAgent("refactor", "hermes", true, testHome);
+    toggleSkillForAgent("refactor", "antigravity", true, testHome);
     toggleSkillForAgent("debug", "cursor", true, testHome);
 
     recordSkillUsage("refactor", "claude-code", testHome);
     recordSkillUsage("refactor", "claude-code", testHome);
-    recordSkillUsage("refactor", "hermes", testHome);
+    recordSkillUsage("refactor", "antigravity", testHome);
     recordSkillUsage("debug", "cursor", testHome);
 
-    const hermesReq: HookRequest = {
-      agent: "hermes",
+    const antigravityReq: HookRequest = {
+      agent: "antigravity",
       event: "PreToolUse",
       tool: "skill_view",
       command: "refactor",
@@ -316,44 +172,43 @@ describe("WP5: Per-agent skill usage breakdown, filtering, and instruction targe
       paths: [],
       cwd: "/repo",
     };
-    expect(extractSkillFromRequest(hermesReq)).toBe("refactor");
-    detectAndRecordSkillUsage(hermesReq, testHome);
+    expect(extractSkillFromRequest(antigravityReq)).toBe("refactor");
+    detectAndRecordSkillUsage(antigravityReq, testHome);
 
     const skills = listSkills(testHome);
     const refactor = skills.find((s) => s.id === "refactor")!;
     const debug = skills.find((s) => s.id === "debug")!;
 
     expect(refactor.usageCount).toBe(4);
-    expect(refactor.usageByAgent).toEqual({ "claude-code": 2, hermes: 2 });
+    expect(refactor.usageByAgent).toEqual({ "claude-code": 2, antigravity: 2 });
 
     // Overall vs per-agent usage counts
     expect(getSkillUsageCount(refactor, "all")).toBe(4);
     expect(getSkillUsageCount(refactor, "claude-code")).toBe(2);
-    expect(getSkillUsageCount(refactor, "hermes")).toBe(2);
+    expect(getSkillUsageCount(refactor, "antigravity")).toBe(2);
     expect(getSkillUsageCount(refactor, "cursor")).toBe(0);
     expect(getSkillUsageCount(debug, "cursor")).toBe(1);
 
     // Filtering skills by agent
     expect(filterSkillsByAgent(skills, "all").map((s) => s.id)).toEqual(["debug", "refactor"]);
     expect(filterSkillsByAgent(skills, "claude-code").map((s) => s.id)).toEqual(["refactor"]);
-    expect(filterSkillsByAgent(skills, "hermes").map((s) => s.id)).toEqual(["refactor"]);
+    expect(filterSkillsByAgent(skills, "antigravity").map((s) => s.id)).toEqual(["refactor"]);
     expect(filterSkillsByAgent(skills, "cursor").map((s) => s.id)).toEqual(["debug"]);
     expect(filterSkillsByAgent(skills, "codex")).toEqual([]);
   });
 
-  it("includes cursor, codex, and hermes global instruction targets and unifies them", () => {
+  it("includes cursor and codex global instruction targets and unifies them", () => {
     const targets = getGlobalInstructionTargets(testHome);
     expect(targets.map((t) => t.agentId)).toEqual(
-      expect.arrayContaining(["claude-code", "antigravity", "cursor", "codex", "gemini", "hermes", "all"]),
+      expect.arrayContaining(["claude-code", "antigravity", "cursor", "codex", "gemini", "all"]),
     );
 
     expect(targets.find((t) => t.agentId === "cursor")?.path).toBe(join(testHome, ".cursor/rules/AGENTS.md"));
     expect(targets.find((t) => t.agentId === "codex")?.path).toBe(join(testHome, ".codex/AGENTS.md"));
-    expect(targets.find((t) => t.agentId === "hermes")?.path).toBe(join(testHome, ".hermes/AGENTS.md"));
 
     unifyCoreInstructions("global", undefined, testHome);
     const items = listCoreInstructions(undefined, testHome);
-    for (const agentId of ["cursor", "codex", "hermes"] as const) {
+    for (const agentId of ["cursor", "codex"] as const) {
       const item = items.find((i) => i.scope === "global" && i.agentId === agentId);
       expect(item?.isSymlink).toBe(true);
       expect(item?.content).toContain("Shared instructions");

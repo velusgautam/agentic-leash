@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, watch, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statfsSync, statSync, watch, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
@@ -99,7 +99,7 @@ import {
 import { loadClaude } from "./agents/claude";
 import { cursorWatchPaths, cursorWorkers, loadCursor } from "./agents/cursor";
 import { mirrorConfigGrants } from "./agents/mirror";
-import { antigravityPresent, loadAntigravity, loadCodex, loadGemini, loadHermes, loadT3 } from "./agents/others";
+import { antigravityPresent, loadAntigravity, loadCodex, loadGemini, loadT3 } from "./agents/others";
 import { Broker, type BrokerDecision } from "./broker";
 import type { TrayStatus } from "./menus";
 import { antigravityHooksInstalled, claudeHooksInstalled, codexHooksInstalled, cursorHooksInstalled, geminiHooksInstalled, mergeAntigravityHooks, mergeClaudeHooks, mergeCodexHooks, mergeCursorHooks, mergeGeminiHooks, removeAntigravityHooks, removeClaudeHooks, removeCodexHooks, removeCursorHooks, removeGeminiHooks } from "./hookInstall";
@@ -122,7 +122,6 @@ import { END_OF_DAY_HOUR } from "../shared/presets";
 import { buildInsights } from "../shared/insights";
 import { grantRoot, parentFolders } from "../shared/parents";
 import { helperInstallScript, helperMaintenanceScript, helperUninstallScript, installSweepAgent, isHelperRestartNeeded, parseLaunchdPid, readHelperMeta, sweepServiceTarget } from "./helperInstall";
-import { hermesHookScript, hermesHooksInstalled, hermesScript, mergeHermesConfig, removeHermesConfig } from "./hermesHooks";
 import { LOGIN_AGENT_LABEL } from "./loginItem";
 import { publishClaudeRules } from "./rulesMode";
 import { formatGracefulQuitCommand, parsePs, percentiles, restartTargets } from "./system";
@@ -145,7 +144,7 @@ function claudeRoot(): string {
   return process.env.CLAUDE_CONFIG_DIR || join(homeDir(), ".claude");
 }
 
-type HookAgent = "claude-code" | "cursor" | "codex" | "gemini" | "antigravity" | "hermes";
+type HookAgent = "claude-code" | "cursor" | "codex" | "gemini" | "antigravity";
 
 function hookPath(agent: HookAgent, home: string): string {
   if (agent === "cursor") return join(home, ".cursor/hooks.json");
@@ -452,7 +451,6 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
     if (id === "codex") return existsSync(join(home, ".codex/config.toml"));
     if (id === "gemini") return existsSync(join(home, ".gemini/settings.json")) || existsSync(join(home, ".gemini/trustedFolders.json"));
     if (id === "antigravity") return antigravityPresent(join(home, ".gemini")) || desktopAppPresent("Antigravity", home, existsSync);
-    if (id === "hermes") return existsSync(join(home, ".hermes"));
     return false;
   };
   const hookRows = (): SetupAgent[] => {
@@ -463,9 +461,8 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
       codex: codexHooksInstalled(readJson(hookPath("codex", home)), hookCommand("codex")),
       gemini: geminiHooksInstalled(readJson(hookPath("gemini", home)), hookCommand("gemini")),
       antigravity: antigravityHooksInstalled(readJson(hookPath("antigravity", home)), hookCommand("antigravity")),
-      hermes: hermesHooksInstalled(existsSync(join(home, ".hermes/config.yaml")) ? readFileSync(join(home, ".hermes/config.yaml"), "utf8") : "", join(home, ".hermes/agent-hooks/agentic-leash.sh")),
     };
-    return (["claude-code", "cursor", "codex", "gemini", "antigravity", "hermes"] as const).map((id) => ({
+    return (["claude-code", "cursor", "codex", "gemini", "antigravity"] as const).map((id) => ({
       id,
       installed: agentInstalled(id),
       enabled: !disabled.has(id),
@@ -478,7 +475,7 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
     repoRoots.clear();
     if (existsSync(hookScript())) {
       const disabled = new Set(readUiState(options.userData).disabledAgents ?? []);
-      const repairAgents: { id: Exclude<HookAgent, "hermes">; kind: "claude" | "cursor" | "codex" | "gemini" | "antigravity"; check: (json: unknown, cmd: string) => boolean; merge: (json: unknown, cmd: string) => unknown }[] = [
+      const repairAgents: { id: HookAgent; kind: "claude" | "cursor" | "codex" | "gemini" | "antigravity"; check: (json: unknown, cmd: string) => boolean; merge: (json: unknown, cmd: string) => unknown }[] = [
         { id: "claude-code", kind: "claude", check: claudeHooksInstalled, merge: mergeClaudeHooks },
         { id: "cursor", kind: "cursor", check: cursorHooksInstalled, merge: mergeCursorHooks },
         { id: "codex", kind: "codex", check: codexHooksInstalled, merge: mergeCodexHooks },
@@ -510,7 +507,6 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
       loadCodex(join(home, ".codex/config.toml")),
       loadGemini(join(home, ".gemini")),
       loadAntigravity(join(home, ".gemini")),
-      loadHermes(join(home, ".hermes")),
     ];
     for (const [id, appName] of [["claude-code", "Claude"], ["cursor", "Cursor"], ["antigravity", "Antigravity"]] as const) {
       const snapshot = snapshots.find((item) => item.id === id);
@@ -1526,28 +1522,7 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
       ready: setupReady({ helper, fda: effectiveFda, agents }, onboarded) && isSecureAreasSetupDone(db),
     };
   };
-  const installHermes = () => {
-    const scriptPath = hermesHookScript(home);
-    mkdirSync(dirname(scriptPath), { recursive: true });
-    writeFileSync(scriptPath, hermesScript(process.execPath, hookScript()));
-    chmodSync(scriptPath, 0o755);
-    const config = join(home, ".hermes/config.yaml");
-    const text = existsSync(config) ? readFileSync(config, "utf8") : "";
-    mkdirSync(dirname(config), { recursive: true });
-    writeWithBackup(config, mergeHermesConfig(text, scriptPath));
-  };
-  const uninstallHermes = () => {
-    const config = join(home, ".hermes/config.yaml");
-    if (existsSync(config)) writeWithBackup(config, removeHermesConfig(readFileSync(config, "utf8")));
-    const scriptPath = hermesHookScript(home);
-    if (existsSync(scriptPath)) rmSync(scriptPath);
-  };
   const installAgent = (agent: HookAgent) => {
-    if (agent === "hermes") {
-      installHermes();
-      pendingRestart.add("hermes");
-      return;
-    }
     const path = hookPath(agent, home);
     const kind = agent === "claude-code" ? "claude" : agent;
     const command = hookCommand(kind);
@@ -1557,11 +1532,6 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
     pendingRestart.add(agent);
   };
   const uninstallAgent = (agent: HookAgent) => {
-    if (agent === "hermes") {
-      uninstallHermes();
-      pendingRestart.add("hermes");
-      return;
-    }
     const path = hookPath(agent, home);
     if (!existsSync(path)) return;
     const existing = readJson(path);
@@ -1571,11 +1541,11 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
   };
   ipcMain.handle("hooks:status", () => hookRows().every((agent) => agent.hooks !== false));
   ipcMain.handle("hooks:install", (_event, agent: HookAgent) => {
-    if (agent !== "claude-code" && agent !== "cursor" && agent !== "codex" && agent !== "gemini" && agent !== "antigravity" && agent !== "hermes") return;
+    if (agent !== "claude-code" && agent !== "cursor" && agent !== "codex" && agent !== "gemini" && agent !== "antigravity") return;
     installAgent(agent);
   });
   ipcMain.handle("hooks:uninstall", (_event, agent: HookAgent) => {
-    if (agent !== "claude-code" && agent !== "cursor" && agent !== "codex" && agent !== "gemini" && agent !== "antigravity" && agent !== "hermes") return;
+    if (agent !== "claude-code" && agent !== "cursor" && agent !== "codex" && agent !== "gemini" && agent !== "antigravity") return;
     uninstallAgent(agent);
   });
   ipcMain.handle("setup:get", () => currentSetup());
@@ -1585,7 +1555,7 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
     if (enabled) disabled.delete(id);
     else disabled.add(id);
     writeUiState(options.userData, { ...state, disabledAgents: [...disabled] });
-    if (!enabled && (id === "claude-code" || id === "cursor" || id === "codex" || id === "gemini" || id === "antigravity" || id === "hermes")) uninstallAgent(id);
+    if (!enabled && (id === "claude-code" || id === "cursor" || id === "codex" || id === "gemini" || id === "antigravity")) uninstallAgent(id);
   });
   ipcMain.handle("diagnostics:get", async () => {
     const stats = percentiles(decisionDurations(db));
@@ -1607,7 +1577,6 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
       codex: codexHooksInstalled(readJson(join(home, ".codex/hooks.json")), hookCommand("codex")),
       gemini: geminiHooksInstalled(readJson(join(home, ".gemini/settings.json")), hookCommand("gemini")),
       antigravity: antigravityHooksInstalled(readJson(join(home, ".gemini/config/hooks.json")), hookCommand("antigravity")),
-      hermes: hermesHooksInstalled(existsSync(join(home, ".hermes/config.yaml")) ? readFileSync(join(home, ".hermes/config.yaml"), "utf8") : "", hermesHookScript(home)),
       helperStatus,
       lastSweep: getSetting(db, "last_sweep", "") || null,
       hookP50Ms: stats.p50,
@@ -1705,7 +1674,7 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
       await exec("/usr/bin/osascript", ["-e", helperUninstallScript()]).catch(() => undefined);
     }
     uninstalling = true;
-    for (const agent of ["claude-code", "cursor", "codex", "gemini", "antigravity", "hermes"] as const) uninstallAgent(agent);
+    for (const agent of ["claude-code", "cursor", "codex", "gemini", "antigravity"] as const) uninstallAgent(agent);
     publishClaudeRules(db, join(claudeRoot(), "settings.json"), home, false);
     const uid = process.getuid?.();
     if (uid !== undefined) {
@@ -1986,7 +1955,6 @@ export function allowDeniedDecisionAction(params: {
     row.agent === "codex" ||
     row.agent === "gemini" ||
     row.agent === "antigravity" ||
-    row.agent === "hermes" ||
     row.agent === "*"
       ? row.agent
       : "*";
