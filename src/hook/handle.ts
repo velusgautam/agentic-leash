@@ -47,7 +47,7 @@ function laneForCategory(category: FindingCategory, guards: ContentGuardSettings
 }
 
 export async function handlePayload(options: {
-  entry: "claude" | "cursor" | "codex" | "gemini" | "antigravity" | "hermes";
+  entry: "claude" | "cursor" | "codex" | "gemini" | "antigravity";
   raw: unknown;
   db: DatabaseSync;
   now: number;

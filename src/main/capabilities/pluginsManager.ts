@@ -31,7 +31,6 @@ export function getPluginDirSources(home = homeDir()): PluginDirSource[] {
     { dir: join(home, ".claude/plugins"), agent: "claude-code" },
     { dir: join(home, ".cursor/plugins"), agent: "cursor" },
     { dir: join(home, ".codex/plugins"), agent: "codex" },
-    { dir: join(home, ".hermes/plugins"), agent: "hermes" },
   ];
 }
 
@@ -372,7 +371,7 @@ export function isPluginEnabledWithContext(
     return false;
   }
 
-  // Other agents (claude-code, codex, gemini, cursor, hermes)
+  // Other agents (claude-code, codex, gemini, cursor)
   const explicit = json?.agentPlugins?.[agentId]?.[pluginName];
   if (typeof explicit === "boolean") {
     return explicit;
@@ -406,7 +405,6 @@ const PLUGIN_AGENTS_TO_CHECK: AgentId[] = [
   "gemini",
   "cursor",
   "codex",
-  "hermes",
 ];
 
 const PLUGINS_CACHE_TTL_MS = 3000;

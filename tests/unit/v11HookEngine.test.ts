@@ -290,7 +290,7 @@ describe("v0.11 Hook Engine", () => {
       });
     });
 
-    it("formats respond() correctly for monitor and warn across all 6 agents", () => {
+    it("formats respond() correctly for monitor and warn across all 5 agents", () => {
       const warnVerdict = { kind: "warn" as const, reason: "Content Guardrail warning: SSN" };
       const monVerdict = { kind: "monitor" as const, reason: "Monitored by Secure Area: Docs" };
 
@@ -300,7 +300,6 @@ describe("v0.11 Hook Engine", () => {
       expect(respond("gemini", monVerdict)).toEqual({ stdout: "", exitCode: 0 });
       expect(JSON.parse(respond("cursor", monVerdict).stdout)).toEqual({ permission: "allow" });
       expect(JSON.parse(respond("antigravity", monVerdict).stdout)).toEqual({ decision: "allow" });
-      expect(respond("hermes", monVerdict)).toEqual({ stdout: "{}\n", exitCode: 0 });
 
       // warn outputs
       expect(JSON.parse(respond("claude", warnVerdict).stdout)).toEqual({
@@ -318,10 +317,6 @@ describe("v0.11 Hook Engine", () => {
           permissionDecision: "allow",
           additionalContext: "Content Guardrail warning: SSN",
         },
-      });
-      expect(JSON.parse(respond("hermes", warnVerdict).stdout)).toEqual({
-        action: "approve",
-        message: "Content Guardrail warning: SSN",
       });
       expect(JSON.parse(respond("cursor", warnVerdict).stdout)).toEqual({ permission: "allow" });
       expect(JSON.parse(respond("antigravity", warnVerdict).stdout)).toEqual({ decision: "allow" });
