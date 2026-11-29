@@ -7,6 +7,7 @@ import { AGENT_LABELS, AgentIcon } from "~/components/Icons";
 import { SettingsRow, SettingsSection } from "~/components/settings";
 import { Button } from "~/components/ui/button";
 import { Pill, verdictTone, type PillTone } from "~/components/ui/pill";
+import { Select, type SelectOption } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
 import { toast } from "~/components/ui/toast";
 import { useLeashData } from "~/hooks/useLeash";
@@ -49,6 +50,10 @@ export function AutomaticAllows() {
 }
 
 const AGENTS = [{ id: "*", label: "Global" }, ...AGENT_NAV.map((agent) => ({ id: agent.id, label: agent.label }))] as const;
+const AGENT_OPTIONS: SelectOption<AllowRule["agent"]>[] = AGENTS.map((item) => ({
+  value: item.id,
+  label: item.label,
+}));
 
 export function AllowList() {
   const [rules, setRules] = useState<AllowRule[]>([]);
@@ -95,10 +100,15 @@ export function AllowList() {
             <input aria-label={kind === "folder" ? "Folder path" : "Command"} className="h-8 w-full rounded-lg border border-border bg-background/60 px-2 font-mono text-sm text-foreground" value={value} onChange={(event) => setValue(event.target.value)} />
           </label>
           <label className="block space-y-1 text-xs text-muted-foreground">
-            Agent
-            <select aria-label="Agent" className="h-8 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground" value={agent} onChange={(event) => setAgent(event.target.value as AllowRule["agent"])}>
-              {AGENTS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-            </select>
+            <span className="block">Agent</span>
+            <Select
+              ariaLabel="Agent"
+              size="md"
+              className="w-full"
+              value={agent}
+              onValueChange={setAgent}
+              options={AGENT_OPTIONS}
+            />
           </label>
           {error ? <p className="text-xs text-destructive">{error}</p> : null}
           <div className="flex gap-2">

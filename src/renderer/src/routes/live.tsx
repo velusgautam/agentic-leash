@@ -13,6 +13,7 @@ import { DetailSplit } from "~/components/DetailSplit";
 import { PageHeader } from "~/components/settings";
 import { coveringGrant, EventDetail } from "~/components/EventDetail";
 import { IgnorePathModal } from "~/components/IgnorePathModal";
+import { Select, type SelectOption } from "~/components/ui/select";
 import { toast } from "~/components/ui/toast";
 import { isLoopbackNetTarget } from "../../../shared/noise";
 import { HISTORY_AGENT, visibleAgent } from "../../../shared/setup";
@@ -36,10 +37,10 @@ export function isProtectablePathRow(row: HistoryRow): boolean {
   return row.kind !== "net" && (row.path.startsWith("/") || row.path.startsWith("~"));
 }
 
-const PROTECT_RULES: { value: SecureAreaRule; label: string }[] = [
-  { value: "ask", label: "Ask" },
-  { value: "block", label: "Block" },
-  { value: "allow", label: "Allow" },
+const PROTECT_RULES: SelectOption<SecureAreaRule>[] = [
+  { value: "ask", label: "Ask", dot: "amber" },
+  { value: "block", label: "Block", dot: "red" },
+  { value: "allow", label: "Allow", dot: "emerald" },
 ];
 
 export function ProtectPathModal({
@@ -154,30 +155,26 @@ export function ProtectPathModal({
 
               <div className="grid grid-cols-2 gap-3">
                 <label className="block space-y-1 text-xs text-muted-foreground">
-                  <span className="font-medium text-foreground">Read rule</span>
-                  <select
-                    aria-label="Protect read rule"
-                    className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                  <span className="block font-medium text-foreground">Read rule</span>
+                  <Select
+                    ariaLabel="Protect read rule"
+                    size="default"
+                    className="w-full"
                     value={readRule}
-                    onChange={(e) => setReadRule(e.target.value as SecureAreaRule)}
-                  >
-                    {PROTECT_RULES.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
+                    onValueChange={setReadRule}
+                    options={PROTECT_RULES}
+                  />
                 </label>
                 <label className="block space-y-1 text-xs text-muted-foreground">
-                  <span className="font-medium text-foreground">Write rule</span>
-                  <select
-                    aria-label="Protect write rule"
-                    className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                  <span className="block font-medium text-foreground">Write rule</span>
+                  <Select
+                    ariaLabel="Protect write rule"
+                    size="default"
+                    className="w-full"
                     value={writeRule}
-                    onChange={(e) => setWriteRule(e.target.value as SecureAreaRule)}
-                  >
-                    {PROTECT_RULES.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
+                    onValueChange={setWriteRule}
+                    options={PROTECT_RULES}
+                  />
                 </label>
               </div>
               <div className="space-y-0.5 text-[11px] text-muted-foreground">

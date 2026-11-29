@@ -66,7 +66,8 @@ test("Monitoring compacts history after confirmation", async () => {
 
 test("Monitoring removes reads after confirmation", async () => {
   const { app, win } = await openMonitoring({ AGENTIC_LEASH_HISTORY_DIR: seedHistory() });
-  await win.getByLabel("Cleanup").selectOption("reads");
+  await win.getByLabel("Cleanup").click();
+  await win.getByRole("option", { name: /reads/i }).click();
   await win.getByRole("button", { name: "Clean up", exact: true }).click();
   const dialog = win.getByRole("alertdialog");
   await expect(dialog.getByRole("heading", { name: "Remove reads?" })).toBeVisible();

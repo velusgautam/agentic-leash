@@ -1,6 +1,7 @@
 import { ShieldAlert } from "lucide-react";
 import { EVENT_KINDS } from "~/components/EventRow";
 import { AGENT_LABELS, AgentIcon } from "~/components/Icons";
+import { Select, type SelectOption } from "~/components/ui/select";
 import { cn } from "~/lib/utils";
 
 export const control = "h-8 rounded-lg border border-border/70 bg-card/60 text-xs shadow-2xs outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -24,13 +25,13 @@ export function AgentChips({ choices, value, onChange }: { choices: string[]; va
   );
 }
 
+const KIND_OPTIONS: SelectOption[] = [
+  { value: "all", label: "All kinds" },
+  ...EVENT_KINDS.map((item) => ({ value: item, label: item[0]!.toUpperCase() + item.slice(1) })),
+];
+
 export function KindSelect({ value, onChange }: { value: string; onChange: (next: string) => void }) {
-  return (
-    <select aria-label="Kind" className={cn(control, "px-2.5")} value={value} onChange={(event) => onChange(event.target.value)}>
-      <option value="all">All kinds</option>
-      {EVENT_KINDS.map((item) => <option key={item} value={item}>{item[0]!.toUpperCase() + item.slice(1)}</option>)}
-    </select>
-  );
+  return <Select ariaLabel="Kind" size="default" value={value} onValueChange={onChange} options={KIND_OPTIONS} />;
 }
 
 export function SensitiveToggle({ on, count, onToggle }: { on: boolean; count?: number; onToggle: () => void }) {
