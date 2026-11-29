@@ -13,6 +13,7 @@ import { HISTORY_AGENT, visibleAgent } from "../../../shared/setup";
 import { useSetup } from "~/components/useSetup";
 import { AGENT_LABELS, AgentIcon } from "~/components/Icons";
 import { Pill } from "~/components/ui/pill";
+import { Select, type SelectOption } from "~/components/ui/select";
 import { useLeashData } from "~/hooks/useLeash";
 import { cn } from "~/lib/utils";
 import { isProtectablePathRow, ProtectPathModal } from "./live";
@@ -28,6 +29,7 @@ const RANGES = [
   { id: "custom", label: "Custom range" },
 ] as const;
 type Range = (typeof RANGES)[number]["id"];
+const RANGE_OPTIONS: SelectOption<Range>[] = RANGES.map((item) => ({ value: item.id, label: item.label }));
 
 function rangeStart(range: Range): number | null {
   const now = Date.now();
@@ -177,12 +179,14 @@ export function HistoryPage() {
           </label>
           <AgentChips choices={agentChoices} value={agents} onChange={setAgents} />
           <KindSelect value={kind} onChange={setKind} />
-          <label className={cn(control, "flex items-center gap-1.5 pl-2.5")}>
-            <CalendarClock className="size-3.5 text-muted-foreground" aria-hidden />
-            <select aria-label="Time range" className="h-full bg-transparent pr-2 outline-none" value={range} onChange={(event) => pickRange(event.target.value as Range)}>
-              {RANGES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-            </select>
-          </label>
+          <Select
+            ariaLabel="Time range"
+            size="default"
+            leadingIcon={<CalendarClock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />}
+            value={range}
+            onValueChange={pickRange}
+            options={RANGE_OPTIONS}
+          />
           {range === "custom" ? (
             <div className={cn(control, "flex items-center gap-1 px-2 text-xs")}>
               <input aria-label="From" className="bg-transparent outline-none" type="datetime-local" value={localValue(from)} onChange={(event) => setFrom(event.target.value ? new Date(event.target.value).getTime() : null)} />
