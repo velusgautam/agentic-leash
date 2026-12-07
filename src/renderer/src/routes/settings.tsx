@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState, type CSSProperties } from "react";
-import { useLocation, useParams } from "@tanstack/react-router";
+import { Link, useLocation, useParams } from "@tanstack/react-router";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Database, Monitor, Moon, Sun } from "lucide-react";
 import licenses from "../../../../THIRD_PARTY_LICENSES.md?raw";
@@ -29,7 +29,6 @@ import { CLEANUP_MODES, formatBytes, formatCap, parseCapGb, type CleanupMode, ty
 import { DEFAULT_APPEARANCE, readAppearance, saveAppearance, type AppearancePrefs } from "../appearance";
 import { PALETTES, paletteSwatch } from "../../../shared/palettes";
 import { v11Bridge } from "~/lib/v11Bridge";
-import { GuardToggles, SecureAreasManager } from "./grants";
 
 const END_OF_DAY_OPTIONS: SelectOption[] = Array.from({ length: 12 }, (_, index) => {
   const hour = index + 12;
@@ -169,8 +168,21 @@ function General() {
         }
       />
     </SettingsSection>
-    <GuardToggles />
-    <SecureAreasManager compact />
+    <SettingsSection title="Guardrails & Secure Areas">
+      <SettingsRow
+        title="Command guardrails & protected folders"
+        description="Configure destructive command blocks, secret egress rules, and Secure Areas folder policies on the Access page."
+        control={
+          <Button
+            size="sm"
+            variant="outline"
+            render={<Link to="/grants" search={{ tab: "secure-areas" } as never} />}
+          >
+            Manage in Access
+          </Button>
+        }
+      />
+    </SettingsSection>
     <SettingsSection title="Updates" id="updates">
       <SettingsRow
         title="Software update"
@@ -209,7 +221,7 @@ function General() {
       />
     </SettingsSection>
     <SettingsSection title="About">
-      <SettingsRow title="Version" description={info ? `${info.version} · Beta` : "…"} />
+      <SettingsRow title="Version" description={info ? `Agentic Leash v${info.version} · Beta` : "…"} />
       <SettingsRow title="Build" description={info ? BUILD_LABELS[info.build] : "…"} />
       <SettingsRow
         title="Runtime"
@@ -304,27 +316,42 @@ function Agents() {
 
 function DayField({ label, value, onCommit, parse = parseRetentionDays }: { label: string; value: number; onCommit: (days: number) => void; parse?: (text: string) => number | null }) {
   const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setText(String(value));
+    setError(null);
+  }, [value]);
   const commit = () => {
     const days = parse(text.trim());
     if (days === null) {
-      setText(String(value));
+      setError("Enter a valid number");
       return;
     }
+    setError(null);
     if (days !== value) onCommit(days);
   };
   return (
-    <input
-      aria-label={label}
-      className="h-8 w-20 rounded-lg border border-border bg-background/60 px-2 text-right font-mono text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      inputMode="numeric"
-      value={text}
-      onChange={(event) => setText(event.target.value)}
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
-      }}
-    />
+    <div className="flex flex-col items-end gap-1">
+      <input
+        aria-label={label}
+        aria-invalid={Boolean(error)}
+        className={cn(
+          "h-8 w-20 rounded-lg border bg-background/60 px-2 text-right font-mono text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          error ? "border-destructive" : "border-border",
+        )}
+        inputMode="numeric"
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value);
+          if (error) setError(null);
+        }}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.currentTarget.blur();
+        }}
+      />
+      {error ? <span className="text-xs text-destructive" role="alert">{error}</span> : null}
+    </div>
   );
 }
 
@@ -835,9 +862,9 @@ function ExportAuditRow() {
 }
 
 const THEMES = [
-  { value: "system", label: "System", icon: Monitor, preview: "bg-[linear-gradient(135deg,#f5f5f4_50%,#18181b_50%)]" },
-  { value: "light", label: "Light", icon: Sun, preview: "bg-[#f5f5f4]" },
-  { value: "dark", label: "Dark", icon: Moon, preview: "bg-[#18181b]" },
+  { value: "system", label: "System", icon: Monitor, preview: "bg-[linear-gradient(135deg,var(--muted)_50%,var(--foreground)_50%)]" },
+  { value: "light", label: "Light", icon: Sun, preview: "bg-muted" },
+  { value: "dark", label: "Dark", icon: Moon, preview: "bg-foreground/90" },
 ] as const;
 
 function Slider({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
@@ -871,7 +898,7 @@ function Appearance() {
   return (
     <>
       <SettingsSection title="Theme">
-        <div className="grid grid-cols-3 gap-3 p-3 sm:p-4">
+        <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-3 sm:p-4">
           {THEMES.map(({ value, label, icon: Icon, preview }) => (
             <button
               key={value}
@@ -879,11 +906,11 @@ function Appearance() {
               aria-label={label}
               aria-pressed={theme === value}
               onClick={() => void window.leash.setTheme(value).then(setTheme)}
-              className={cn("overflow-hidden rounded-lg border text-left transition-colors", theme === value ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-foreground/30")}
+              className={cn("overflow-hidden rounded-lg border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", theme === value ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-foreground/30")}
             >
               <div className={cn("flex h-16 items-end gap-1 p-2", preview)}>
-                <span className="h-8 w-6 rounded-sm bg-[#ff8a5c]/80" />
-                <span className="h-5 flex-1 rounded-sm bg-zinc-500/30" />
+                <span className="h-8 w-6 rounded-sm bg-primary/80" />
+                <span className="h-5 flex-1 rounded-sm bg-muted-foreground/30" />
               </div>
               <div className="flex items-center gap-1.5 px-2.5 py-2 text-sm">
                 <Icon className="size-3.5 text-muted-foreground" aria-hidden />
@@ -894,7 +921,7 @@ function Appearance() {
         </div>
         <div className="p-3 sm:p-4">
           <p className="mb-3 text-xs text-muted-foreground">Palette</p>
-          <div className="grid grid-cols-3 gap-3" role="group" aria-label="Palette">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" role="group" aria-label="Palette">
             {PALETTES.map(({ id, label }) => {
               const swatch = paletteSwatch(id, mode);
               const selected = prefs.palette === id;
@@ -905,11 +932,11 @@ function Appearance() {
                   aria-label={label}
                   aria-pressed={selected}
                   onClick={() => update({ palette: id })}
-                  className={cn("overflow-hidden rounded-lg border text-left transition-colors", selected ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-foreground/30")}
+                  className={cn("overflow-hidden rounded-lg border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", selected ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-foreground/30")}
                 >
                   <div className={cn("flex h-16 items-end gap-1 p-2", !swatch && "bg-muted")} style={swatch ? { background: swatch.canvas } : undefined}>
                     <span className={cn("h-8 w-6 rounded-sm", !swatch && "bg-foreground/20")} style={swatch ? { background: swatch.accent } : undefined} />
-                    <span className="h-5 flex-1 rounded-sm bg-zinc-500/30" />
+                    <span className="h-5 flex-1 rounded-sm bg-muted-foreground/30" />
                   </div>
                   <div className="px-2.5 py-2 text-sm">{label}</div>
                 </button>
@@ -941,7 +968,23 @@ function Appearance() {
 }
 
 function Keybindings() {
-  const rows = [["Hide to menu bar", "⌘Q"], ["Command palette", "⌘K"], ["Approval: pick duration", "1–4"], ["Approval: allow", "Return"], ["Approval: deny", "Esc"], ["Revoke all, no confirm", "⌃⌥⌘L"], ["Go to Live", "⌘1"], ["Go to Access", "⌘2"], ["Go to History", "⌘3"], ["Search history", "⌘F"]];
+  const rows = [
+    ["Hide to menu bar", "⌘Q"],
+    ["Command palette", "⌘K"],
+    ["Approval: pick duration", "1–4"],
+    ["Approval: allow", "Return"],
+    ["Approval: deny", "Esc"],
+    ["Revoke all, no confirm", "⌃⌥⌘L"],
+    ["Go to Dashboard", "⌘1"],
+    ["Go to Live", "⌘2"],
+    ["Go to History", "⌘3"],
+    ["Go to Access", "⌘4"],
+    ["Go to Insights", "⌘5"],
+    ["Go to MCP", "⌘6"],
+    ["Go to Skills", "⌘7"],
+    ["Go to Plugins", "⌘8"],
+    ["Search history", "⌘F"],
+  ];
   return (
     <SettingsSection title="Keybindings">
       {rows.map(([action, keys]) => <SettingsRow key={action} title={action} control={<span className="font-mono text-xs">{keys}</span>} />)}
@@ -997,10 +1040,22 @@ function Licenses() {
 export function SettingsPage() {
   const { section } = useParams({ from: "/settings/$section" });
   const entry = SETTINGS_SECTIONS.find((s) => s.id === section) ?? SETTINGS_SECTIONS[0];
+  const SectionIcon = entry.icon;
   return (
     <PageContainer>
-      <PageHeader title={entry.label} />
-      {entry.id === "general" ? <><General /><UninstallApp /></> : entry.id === "agents" ? <Agents /> : entry.id === "monitoring" ? <Monitoring /> : entry.id === "ignored" ? <IgnoredNoises /> : entry.id === "appearance" ? <Appearance /> : entry.id === "keybindings" ? <Keybindings /> : entry.id === "diagnostics" ? <Diagnostics /> : <Licenses />}
+      <PageHeader
+        title={
+          <span className="flex items-center gap-2.5">
+            <span className="icon-medallion icon-medallion-sm icon-medallion-accent" aria-hidden="true">
+              <SectionIcon className="size-4" />
+            </span>
+            <span>{entry.label}</span>
+          </span>
+        }
+      />
+      <div className="neu-card p-5 space-y-6">
+        {entry.id === "general" ? <><General /><UninstallApp /></> : entry.id === "agents" ? <Agents /> : entry.id === "monitoring" ? <Monitoring /> : entry.id === "ignored" ? <IgnoredNoises /> : entry.id === "appearance" ? <Appearance /> : entry.id === "keybindings" ? <Keybindings /> : entry.id === "diagnostics" ? <Diagnostics /> : <Licenses />}
+      </div>
     </PageContainer>
   );
 }

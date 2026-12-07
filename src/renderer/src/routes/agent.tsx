@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useParams } from "@tanstack/react-router";
 import {
+  CheckCircle2,
   FileText,
   FolderOpen,
   Globe,
@@ -59,10 +60,32 @@ const PRESETS: { preset: RevokePreset; label: string }[] = [
 function TrustActions({ path, dueAt, onChange }: { path: string; dueAt?: number; onChange: () => void }) {
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState("");
+  const popoverRef = useRef<HTMLSpanElement | null>(null);
   const done = () => {
     setOpen(false);
     onChange();
   };
+
+  useEffect(() => {
+    if (!open) return;
+    const onMouseDown = (event: MouseEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
   if (dueAt) {
     return (
       <span className="flex items-center gap-2">
@@ -72,7 +95,7 @@ function TrustActions({ path, dueAt, onChange }: { path: string; dueAt?: number;
     );
   }
   return (
-    <span className="relative flex items-center gap-2">
+    <span ref={popoverRef} className="relative flex items-center gap-2">
       <ConfirmAction
         trigger={<Button size="sm" variant="destructive-outline">Revoke</Button>}
         title="Revoke Claude's trust for this folder?"
@@ -81,9 +104,21 @@ function TrustActions({ path, dueAt, onChange }: { path: string; dueAt?: number;
         confirmLabel="Revoke"
         onConfirm={() => void window.leash.revokeTrust(path).then(done)}
       />
-      <Button size="sm" variant="outline" aria-expanded={open} onClick={() => setOpen((value) => !value)}>Revoke later…</Button>
+      <Button
+        size="sm"
+        variant="outline"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        Revoke later…
+      </Button>
       {open ? (
-        <span className="dropdown-glass absolute top-9 right-0 z-20 flex w-56 flex-col gap-1 rounded-lg border border-border p-1.5 text-popover-foreground shadow-md">
+        <span
+          role="dialog"
+          aria-label="Schedule trust revocation"
+          className="dropdown-glass absolute top-9 right-0 z-20 flex w-56 flex-col gap-1 rounded-xl border border-border p-1.5 text-popover-foreground shadow-md"
+        >
           {PRESETS.map((item) => (
             <Button key={item.preset} size="sm" variant="ghost" className="justify-start" onClick={() => void window.leash.scheduleTrust(path, revokeDue(item.preset)).then(done)}>
               {item.label}
@@ -198,7 +233,7 @@ function CoreInstructionsSection({ agentId }: { agentId: AgentId }) {
     <SettingsSection title="Core Instructions (AGENTS.md / CLAUDE.md)">
       <div className="p-4 space-y-4">
         {loading ? (
-          <p className="text-xs text-muted-foreground">Loading core instructions...</p>
+          <div className="h-36 animate-pulse rounded-xl border border-border/60 bg-card/50 p-4" aria-label="Loading core instructions" />
         ) : !selectedItem ? (
           <div className="flex items-center justify-between py-2 text-xs text-muted-foreground">
             <span>No instructions file configured for {AGENT_LABELS[agentId] ?? agentId}.</span>
@@ -215,22 +250,22 @@ function CoreInstructionsSection({ agentId }: { agentId: AgentId }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs font-semibold text-foreground break-all">{selectedItem.path}</span>
                   {selectedItem.isSymlink ? (
-                    <Pill tone="emerald" className="gap-1 text-[10px] shrink-0">
+                    <Pill tone="emerald" className="gap-1 text-xs shrink-0">
                       <Link2 className="size-3" />
                       Symlinked to unified
                     </Pill>
                   ) : (
-                    <Pill tone="amber" className="gap-1 text-[10px] shrink-0">
+                    <Pill tone="amber" className="gap-1 text-xs shrink-0">
                       <Unlink className="size-3" />
                       Independent file
                     </Pill>
                   )}
-                  <Pill tone="subtle" className="text-[10px] shrink-0">
+                  <Pill tone="subtle" className="text-xs shrink-0">
                     Scope: {selectedItem.scope}
                   </Pill>
                 </div>
                 {selectedItem.isSymlink && selectedItem.target && (
-                  <p className="font-mono text-[11px] text-muted-foreground break-all">
+                  <p className="font-mono text-xs text-muted-foreground break-all">
                     Target: {selectedItem.target}
                   </p>
                 )}
@@ -260,7 +295,7 @@ function CoreInstructionsSection({ agentId }: { agentId: AgentId }) {
 
             {/* If multiple instruction files exist (e.g. project vs global), show tabs */}
             {instructions.length > 1 && (
-              <div className="flex flex-wrap gap-1.5 border-b border-border/40 pb-2.5">
+              <div role="tablist" aria-label="Instruction files" className="segmented-track inline-flex flex-wrap gap-1 p-1">
                 {instructions.map((item) => {
                   const parts = item.path.split("/").filter(Boolean);
                   const fileName = parts[parts.length - 1] ?? item.path;
@@ -273,15 +308,18 @@ function CoreInstructionsSection({ agentId }: { agentId: AgentId }) {
                         : parentName
                           ? `${parentName} · ${fileName}`
                           : fileName;
+                  const isSelected = selectedItem.path === item.path;
                   return (
                     <button
                       key={`${item.scope}:${item.path}`}
                       type="button"
+                      role="tab"
+                      aria-selected={isSelected}
                       title={item.path}
                       onClick={() => handleSelectItem(item)}
                       className={cn(
-                        "inline-flex items-center rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-all cursor-pointer",
-                        selectedItem.path === item.path
+                        "inline-flex items-center rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer",
+                        isSelected
                           ? "bg-primary text-primary-foreground"
                           : "bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground",
                       )}
@@ -296,20 +334,21 @@ function CoreInstructionsSection({ agentId }: { agentId: AgentId }) {
             {/* Instruction Editor */}
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="flex items-center gap-1.5 font-medium text-foreground">
+                <label htmlFor="core-instructions-textarea" className="flex items-center gap-1.5 font-medium text-foreground">
                   <FileText className="size-3.5 text-muted-foreground" />
                   System Instructions Content
-                </span>
+                </label>
                 {hasChanges && (
-                  <span className="text-amber-500 font-medium text-[11px]">Unsaved modifications</span>
+                  <span className="text-amber-500 font-medium text-xs">Unsaved modifications</span>
                 )}
               </div>
               <textarea
+                id="core-instructions-textarea"
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 rows={10}
                 placeholder="# Enter agent instructions..."
-                className="w-full font-mono text-xs rounded-xl border border-border bg-card/60 p-3.5 leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className="neu-well w-full font-mono text-xs rounded-xl p-3.5 leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                 spellCheck={false}
               />
               <div className="flex justify-end gap-2 pt-1">
@@ -367,13 +406,15 @@ export function AgentPage() {
       <PageHeader
         title={
           <>
-            <AgentIcon agent={agentId} className="size-5 shrink-0" />
+            <span className="icon-medallion icon-medallion-sm icon-medallion-accent" aria-hidden>
+              <AgentIcon agent={agentId} className="size-4 shrink-0" />
+            </span>
             <span>{name}</span>
           </>
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {agent?.installed ? <Pill tone="emerald">● Installed</Pill> : <Pill>Not installed</Pill>}
+            {agent?.installed ? <Pill tone="emerald"><CheckCircle2 className="size-3" aria-hidden />Installed</Pill> : <Pill>Not installed</Pill>}
             {agent?.installed && enforcement ? <Pill tone={enforcement.tone} title={enforcement.hint}>{enforcement.label}</Pill> : null}
             {agent?.children.map((id) => (
               <Pill key={id} tone="subtle"><AgentIcon agent={id} className="size-3" />{AGENT_LABELS[id] ?? id}</Pill>

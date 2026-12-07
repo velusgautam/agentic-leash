@@ -89,7 +89,7 @@ export function IgnorePathModal({
                 }}
                 autoFocus
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 You can edit this path to ignore a directory or prefix (e.g. parent folder).
               </p>
               {error ? <p className="text-xs text-destructive">{error}</p> : null}

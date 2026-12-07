@@ -66,13 +66,15 @@ export function SetupScreen() {
   };
 
   return (
-    <div className="flex h-dvh flex-col bg-background">
+    <div className="flex h-dvh flex-col bg-background font-sans">
       {/* Traffic lights sit in this strip and hide in fullscreen, so the brand stays left. */}
       <div className="drag-region h-13 shrink-0" />
       <div className="drag-region flex items-center gap-3 border-b border-border px-5 py-3">
-        <LeashMark className="h-7 w-auto shrink-0" />
+        <span className="icon-medallion icon-medallion-sm icon-medallion-accent shrink-0" aria-hidden="true">
+          <LeashMark className="size-4" />
+        </span>
         <span className="text-base font-semibold tracking-tight">Agentic Leash</span>
-        <span className="rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary">
+        <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-primary">
           Beta
         </span>
       </div>

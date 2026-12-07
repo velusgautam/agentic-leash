@@ -1,3 +1,4 @@
+import { Check, CircleHelp, Eye, ShieldOff, Timer, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AutoAllow } from "../../../shared/autoAllow";
 import { decisionTarget } from "../../../shared/decisionView";
@@ -36,7 +37,7 @@ export function AutomaticAllows() {
               title={
                 <span className="flex items-center gap-2">
                   <span>{row.label}</span>
-                  {row.write ? <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">Read & write</span> : null}
+                  {row.write ? <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">Read & write</span> : null}
                 </span>
               }
               description={row.folder}
@@ -62,6 +63,7 @@ export function AllowList() {
   const [agent, setAgent] = useState<AllowRule["agent"]>("*");
   const [editing, setEditing] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     const load = () => void window.leash.listRules().then(setRules);
     load();
@@ -79,10 +81,15 @@ export function AllowList() {
     if (result.error) setError(result.error);
     else reset();
   };
-  const save = () => {
-    const input = { kind, agent, value };
-    if (editing === null) void window.leash.createRule(input).then(apply);
-    else void window.leash.updateRule(editing, input).then(apply);
+  const save = async () => {
+    setSaving(true);
+    try {
+      const input = { kind, agent, value };
+      const result = editing === null ? await window.leash.createRule(input) : await window.leash.updateRule(editing, input);
+      apply(result);
+    } finally {
+      setSaving(false);
+    }
   };
   return (
     <div className="space-y-6">
@@ -112,8 +119,10 @@ export function AllowList() {
           </label>
           {error ? <p className="text-xs text-destructive">{error}</p> : null}
           <div className="flex gap-2">
-            <Button size="sm" onClick={save}>{editing === null ? "Add" : "Save"}</Button>
-            {editing !== null ? <Button size="sm" variant="outline" onClick={reset}>Cancel</Button> : null}
+            <Button size="sm" className="min-h-8" disabled={saving} onClick={() => void save()}>
+              {saving ? "Saving..." : editing === null ? "Add" : "Save"}
+            </Button>
+            {editing !== null ? <Button size="sm" variant="outline" className="min-h-8" disabled={saving} onClick={reset}>Cancel</Button> : null}
           </div>
         </div>
       </SettingsSection>
@@ -173,6 +182,39 @@ function isEgressDecision(row: DecisionRow): boolean {
 
 function isSecureAreaReason(reason: string | null): boolean {
   return Boolean(reason && /secure area/i.test(reason));
+}
+
+const VERDICT_ICON: Record<string, LucideIcon> = {
+  allow: Check,
+  pass: Check,
+  deny: X,
+  block: ShieldOff,
+  timeout: Timer,
+  ask: CircleHelp,
+  warn: TriangleAlert,
+  monitor: Eye,
+};
+
+const VERDICT_LABEL: Record<string, string> = {
+  allow: "Allowed",
+  pass: "Allowed",
+  deny: "Denied",
+  block: "Blocked",
+  timeout: "Timed out",
+  ask: "Ask",
+  warn: "Warned",
+  monitor: "Monitored",
+};
+
+function VerdictBadge({ verdict }: { verdict: string }) {
+  const Icon = VERDICT_ICON[verdict] ?? CircleHelp;
+  const label = VERDICT_LABEL[verdict] ?? verdict;
+  return (
+    <Pill tone={verdictTone(verdict)}>
+      <Icon className="size-3" aria-hidden />
+      {label}
+    </Pill>
+  );
 }
 
 /** What Agentic Leash denies on its own: denied decision log, recent denials it remembers, and Never rules. */
@@ -268,19 +310,19 @@ export function BlockedList() {
             const showTrustHost = isEgressDecision(row);
             const busy = busyId === row.id;
             return (
-              <div key={row.id} className="flex flex-col gap-2 px-3 py-3 text-sm sm:px-4">
+              <div key={row.id} className="neu-card m-3 flex flex-col gap-2.5 p-4 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="flex items-center gap-1.5 text-xs font-medium">
                     <AgentIcon agent={row.agent} className="size-3.5" />
                     {blockAgent(row.agent)}
                   </span>
                   <span className="font-mono text-xs text-muted-foreground">{row.tool}</span>
-                  <Pill tone={verdictTone(row.verdict)}>{row.verdict}</Pill>
+                  <VerdictBadge verdict={row.verdict} />
                   <span className="ml-auto text-xs text-muted-foreground tabular-nums" title={new Date(row.ts).toLocaleString()}>
                     {formatWhen(row.ts)}
                   </span>
                 </div>
-                <div className="truncate font-mono text-xs font-medium" title={target}>
+                <div className="neu-well truncate px-2.5 py-1.5 font-mono text-xs font-medium" title={target}>
                   {target}
                 </div>
                 {row.reason ? (
@@ -290,6 +332,7 @@ export function BlockedList() {
                   <Button
                     size="sm"
                     variant="outline"
+                    className="min-h-8"
                     disabled={busy}
                     onClick={() => void handleAllowDecision(row, row.command ? "allow_command" : "allow_path")}
                   >
@@ -299,6 +342,7 @@ export function BlockedList() {
                     <Button
                       size="sm"
                       variant="outline"
+                      className="min-h-8"
                       disabled={busy}
                       onClick={() => void handleAllowDecision(row, "relax_secure_area")}
                     >
@@ -309,6 +353,7 @@ export function BlockedList() {
                     <Button
                       size="sm"
                       variant="outline"
+                      className="min-h-8"
                       disabled={busy}
                       onClick={() => void handleAllowDecision(row, "trust_host")}
                     >
@@ -318,6 +363,7 @@ export function BlockedList() {
                   <Button
                     size="sm"
                     variant="ghost"
+                    className="min-h-8"
                     disabled={busy}
                     title="Remove blocks that match this, so the next try opens the popup"
                     onClick={() => void handleAskAgain(row)}
@@ -510,7 +556,7 @@ export function ContentFindingsSection() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-medium sm:text-sm">{finding.label}</span>
                       <Pill tone={CATEGORY_TONE[finding.category]}>{CATEGORY_LABEL[finding.category]}</Pill>
-                      <Pill tone={ACTION_TONE[finding.action] ?? "muted"}>{finding.action}</Pill>
+                      <Pill tone={ACTION_TONE[finding.action] ?? "muted"}>{VERDICT_LABEL[finding.action] ?? finding.action}</Pill>
                       <Pill tone="subtle" className="font-mono">{finding.preview}</Pill>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">

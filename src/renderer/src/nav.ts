@@ -7,6 +7,7 @@ import {
   FolderLock,
   History,
   Keyboard,
+  LayoutDashboard,
   Palette,
   Radar,
   Scale,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 
 export const MAIN_NAV = [
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/live", label: "Live", icon: Activity },
   { to: "/history", label: "History", icon: History },
   { to: "/grants", label: "Access", icon: FolderLock },

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { BarChart3, FolderLock, ShieldAlert, Terminal } from "lucide-react";
+import { BarChart3, Clock, FolderLock, ShieldAlert, ShieldCheck, Terminal } from "lucide-react";
 import { AgentIcon, AGENT_LABELS } from "~/components/Icons";
 import { PageContainer, PageHeader, SettingsSection } from "~/components/settings";
 import { Button } from "~/components/ui/button";
@@ -42,55 +42,205 @@ function since(ts: number): string {
   return `${Math.round(hours / 24)} days ago`;
 }
 
-function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
+function Tile({
+  label,
+  value,
+  note,
+  icon,
+  tone = "accent",
+}: {
+  label: string;
+  value: string;
+  note?: string;
+  icon?: ReactNode;
+  tone?: "accent" | "allow" | "warn" | "block" | "neutral";
+}) {
   return (
-    <div className="rounded-xl border border-border/60 bg-card/40 px-4 py-3 shadow-xs/5">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
-      {note ? <div className="mt-0.5 text-xs text-muted-foreground">{note}</div> : null}
+    <div className="neu-card rounded-2xl px-5 py-4">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-xs font-medium text-muted-foreground">{label}</div>
+        {icon ? (
+          <span className={`icon-medallion icon-medallion-sm icon-medallion-${tone}`} aria-hidden>
+            {icon}
+          </span>
+        ) : null}
+      </div>
+      <div className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums text-foreground">{value}</div>
+      {note ? <div className="mt-1 text-xs text-muted-foreground">{note}</div> : null}
     </div>
   );
 }
 
-// One series, so one hue from the theme and no legend; the title names it.
+const PROMPTED_PATTERN = {
+  backgroundImage:
+    "repeating-linear-gradient(-45deg, transparent, transparent 3px, rgba(15, 23, 42, 0.25) 3px, rgba(15, 23, 42, 0.25) 5px)",
+} as const;
+
+const BLOCKED_PATTERN = {
+  backgroundImage: "radial-gradient(rgba(15, 23, 42, 0.4) 1.25px, transparent 1.25px)",
+  backgroundSize: "5px 5px",
+} as const;
+
 function PromptChart({ days }: { days: DayStat[] }) {
   const [hover, setHover] = useState<number | null>(null);
-  const max = Math.max(1, ...days.map((day) => day.prompted));
+  const rawMax = Math.max(1, ...days.map((day) => day.auto + day.prompted + day.blocked));
+  const yMax = Math.max(4, Math.ceil(rawMax / 4) * 4);
+  const ticks = [yMax, Math.round(yMax * 0.75), Math.round(yMax * 0.5), Math.round(yMax * 0.25), 0];
   const shown = hover === null ? null : days[hover];
+  const hasAny = days.some((day) => day.auto + day.prompted + day.blocked > 0);
   const step = days.length > 10 ? Math.ceil(days.length / 6) : 1;
+
   return (
-    <div className="px-3 py-3 sm:px-4">
-      <div className="mb-2 flex min-h-5 items-baseline justify-between gap-3 text-xs">
-        <span className="text-muted-foreground">Prompts you answered per day</span>
-        <span className="text-foreground/80 tabular-nums" aria-live="polite">
-          {shown ? `${dayLabel(shown.day, true)} · ${shown.prompted} prompts · ${shown.auto} allowed without asking · ${shown.blocked} blocked` : days.some((day) => day.prompted) ? `Most in a day: ${max}` : ""}
+    <div className="px-4 py-4 sm:px-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-4 text-xs">
+          <span className="inline-flex items-center gap-1.5 text-foreground">
+            <span className="size-3 rounded-xs bg-emerald-500/90 border border-border/50" aria-hidden />
+            Auto-accepted
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-foreground">
+            <span className="size-3 rounded-xs bg-sky-500/90 border border-border/50" style={PROMPTED_PATTERN} aria-hidden />
+            Prompted
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-foreground">
+            <span className="size-3 rounded-xs bg-red-500/90 border border-border/50" style={BLOCKED_PATTERN} aria-hidden />
+            Blocked
+          </span>
+        </div>
+        <span className="neu-well rounded-lg px-2.5 py-1 text-xs text-muted-foreground tabular-nums" aria-live="polite">
+          {shown
+            ? `${dayLabel(shown.day, true)} · ${shown.auto} auto-accepted · ${shown.prompted} prompted · ${shown.blocked} blocked`
+            : hasAny
+              ? `Peak day: ${rawMax} total requests`
+              : "No tool calls in this range"}
         </span>
       </div>
-      <div className="relative h-36" onMouseLeave={() => setHover(null)}>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 border-t border-border/60" aria-hidden />
-        <div className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-border/40" aria-hidden />
-        {days.some((day) => day.prompted) ? null : <p className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">No prompts in this range.</p>}
-        <div className="absolute inset-0 flex items-end gap-[2px]" role="img" aria-label={`Prompts per day, highest ${max}`}>
-          {days.map((day, index) => (
-            <div key={day.day} className="flex h-full flex-1 cursor-default items-end" onMouseEnter={() => setHover(index)} onFocus={() => setHover(index)} tabIndex={0} aria-label={`${dayLabel(day.day, true)}: ${day.prompted} prompts`}>
+
+      <div className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-2 pt-2" onMouseLeave={() => setHover(null)}>
+        <div className="flex h-44 flex-col justify-between items-end pr-1 text-xs text-muted-foreground tabular-nums leading-none" aria-hidden>
+          {ticks.map((tick, idx) => (
+            <span key={idx}>{tick}</span>
+          ))}
+        </div>
+
+        <div className="relative h-44">
+          <div className="pointer-events-none absolute inset-0 flex flex-col justify-between" aria-hidden>
+            {ticks.map((_, idx) => (
               <div
-                className={cn("w-full rounded-t bg-primary transition-opacity", hover !== null && hover !== index && "opacity-40")}
-                style={{ height: day.prompted ? `${Math.max(3, (day.prompted / max) * 100)}%` : 0 }}
+                key={idx}
+                className={cn(
+                  "w-full",
+                  idx === ticks.length - 1 ? "border-t border-border/80" : "border-t border-dashed border-border/45",
+                )}
               />
+            ))}
+          </div>
+
+          {hasAny ? null : (
+            <p className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">
+              No tool activity in this range.
+            </p>
+          )}
+
+          <div
+            className="relative z-10 flex h-full items-end gap-1"
+            role="group"
+            aria-label={`Daily tool decisions, peak ${rawMax} total requests`}
+          >
+            {days.map((day, index) => {
+              const total = day.auto + day.prompted + day.blocked;
+              const totalPct = total > 0 ? Math.max(3, (total / yMax) * 100) : 0;
+              const autoPct = total > 0 ? (day.auto / total) * 100 : 0;
+              const promptedPct = total > 0 ? (day.prompted / total) * 100 : 0;
+              const blockedPct = total > 0 ? (day.blocked / total) * 100 : 0;
+              const isFocused = hover === index;
+              return (
+                <div
+                  key={day.day}
+                  tabIndex={0}
+                  role="button"
+                  onMouseEnter={() => setHover(index)}
+                  onFocus={() => setHover(index)}
+                  onBlur={() => setHover((prev) => (prev === index ? null : prev))}
+                  aria-label={`${dayLabel(day.day, true)}: ${day.auto} auto-accepted, ${day.prompted} prompted, ${day.blocked} blocked`}
+                  className={cn(
+                    "flex h-full flex-1 cursor-pointer items-end rounded-t px-0.5 transition-opacity duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    hover !== null && !isFocused && "opacity-45",
+                  )}
+                >
+                  <div
+                    className="flex w-full max-w-9 mx-auto flex-col justify-end overflow-hidden rounded-t-md border border-border/40 border-b-0"
+                    style={{ height: total > 0 ? `${totalPct}%` : 0 }}
+                  >
+                    {day.blocked > 0 ? (
+                      <div className="w-full bg-red-500/90" style={{ height: `${blockedPct}%`, ...BLOCKED_PATTERN }} />
+                    ) : null}
+                    {day.prompted > 0 ? (
+                      <div className="w-full bg-sky-500/90" style={{ height: `${promptedPct}%`, ...PROMPTED_PATTERN }} />
+                    ) : null}
+                    {day.auto > 0 ? (
+                      <div className="w-full bg-emerald-500/90" style={{ height: `${autoPct}%` }} />
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {shown && hover !== null ? (
+            <div
+              role="status"
+              className="pointer-events-none absolute top-1 z-20 w-52 -translate-x-1/2 rounded-xl border border-border bg-popover/95 p-2.5 text-xs text-popover-foreground shadow-lg backdrop-blur-md"
+              style={{
+                left: `${Math.min(82, Math.max(18, ((hover + 0.5) / Math.max(1, days.length)) * 100))}%`,
+              }}
+            >
+              <div className="mb-1.5 border-b border-border/60 pb-1 font-semibold">{dayLabel(shown.day, true)}</div>
+              <div className="flex items-center justify-between py-0.5 tabular-nums">
+                <span className="text-muted-foreground">Auto-accepted</span>
+                <span className="font-medium">{shown.auto}</span>
+              </div>
+              <div className="flex items-center justify-between py-0.5 tabular-nums">
+                <span className="text-muted-foreground">Prompted</span>
+                <span className="font-medium">{shown.prompted}</span>
+              </div>
+              <div className="flex items-center justify-between py-0.5 tabular-nums">
+                <span className="text-muted-foreground">Blocked</span>
+                <span className="font-medium">{shown.blocked}</span>
+              </div>
             </div>
+          ) : null}
+        </div>
+
+        <div />
+        <div className="mt-1 flex gap-1 text-xs text-muted-foreground tabular-nums" aria-hidden>
+          {days.map((day, index) => (
+            <span key={day.day} className="flex-1 text-center truncate">
+              {index % step === 0 || index === days.length - 1 ? dayLabel(day.day) : ""}
+            </span>
           ))}
         </div>
       </div>
-      <div className="mt-1 flex gap-[2px] text-[10px] text-muted-foreground tabular-nums" aria-hidden>
-        {days.map((day, index) => (
-          <span key={day.day} className="flex-1 text-center">{index % step === 0 || index === days.length - 1 ? dayLabel(day.day) : ""}</span>
-        ))}
-      </div>
+
       <table className="sr-only">
-        <caption>Prompts per day</caption>
-        <thead><tr><th>Day</th><th>Prompts</th><th>Allowed without asking</th><th>Blocked</th></tr></thead>
+        <caption>Daily permission decisions</caption>
+        <thead>
+          <tr>
+            <th>Day</th>
+            <th>Auto-accepted</th>
+            <th>Prompted</th>
+            <th>Blocked</th>
+          </tr>
+        </thead>
         <tbody>
-          {days.map((day) => <tr key={day.day}><td>{dayLabel(day.day, true)}</td><td>{day.prompted}</td><td>{day.auto}</td><td>{day.blocked}</td></tr>)}
+          {days.map((day) => (
+            <tr key={day.day}>
+              <td>{dayLabel(day.day, true)}</td>
+              <td>{day.auto}</td>
+              <td>{day.prompted}</td>
+              <td>{day.blocked}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
@@ -140,10 +290,34 @@ function InsightsBody({ range }: { range: number }) {
       {!data ? null : (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Tile label="Prompts per day" value={String(data.promptsPerDay)} note={`${data.promptsToday} today`} />
-            <Tile label="Allowed without asking" value={data.autoShare === null ? "—" : `${Math.round(data.autoShare * 100)}%`} note="covered by a grant or rule" />
-            <Tile label="Median wait on a prompt" value={wait(data.medianWaitMs)} note="time an agent sat waiting" />
-            <Tile label="Blocked" value={String(data.blocked)} note={`${data.secretTouches} secret ${data.secretTouches === 1 ? "request" : "requests"}`} />
+            <Tile
+              label="Prompts per day"
+              value={String(data.promptsPerDay)}
+              note={`${data.promptsToday} today`}
+              icon={<BarChart3 className="size-4" />}
+              tone="accent"
+            />
+            <Tile
+              label="Allowed without asking"
+              value={data.autoShare === null ? "—" : `${Math.round(data.autoShare * 100)}%`}
+              note="covered by a grant or rule"
+              icon={<ShieldCheck className="size-4" />}
+              tone="allow"
+            />
+            <Tile
+              label="Median wait on a prompt"
+              value={wait(data.medianWaitMs)}
+              note="time an agent sat waiting"
+              icon={<Clock className="size-4" />}
+              tone="warn"
+            />
+            <Tile
+              label="Blocked"
+              value={String(data.blocked)}
+              note={`${data.secretTouches} secret ${data.secretTouches === 1 ? "request" : "requests"}`}
+              icon={<ShieldAlert className="size-4" />}
+              tone="block"
+            />
           </div>
 
           <SettingsSection title="Prompts">
@@ -178,7 +352,7 @@ function InsightsBody({ range }: { range: number }) {
                   {agent.folders.length ? (
                     <ul className="flex flex-wrap gap-1.5 text-xs" aria-label={`Top folders for ${agentName(agent.agent)}`}>
                       {agent.folders.map((folder) => (
-                        <li key={folder.path} className="rounded-md border border-border/60 bg-background px-1.5 py-0.5 font-mono">
+                        <li key={folder.path} className="neu-well rounded-lg px-2 py-0.5 font-mono">
                           {folder.path} <span className="text-muted-foreground tabular-nums">{folder.count}</span>
                         </li>
                       ))}

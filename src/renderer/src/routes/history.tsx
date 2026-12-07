@@ -13,7 +13,7 @@ import { HISTORY_AGENT, visibleAgent } from "../../../shared/setup";
 import { useSetup } from "~/components/useSetup";
 import { AGENT_LABELS, AgentIcon } from "~/components/Icons";
 import { Pill } from "~/components/ui/pill";
-import { Select, type SelectOption } from "~/components/ui/select";
+import { CustomSelect, type SelectOption } from "~/components/ui/select";
 import { useLeashData } from "~/hooks/useLeash";
 import { cn } from "~/lib/utils";
 import { isProtectablePathRow, ProtectPathModal } from "./live";
@@ -72,9 +72,9 @@ function TodayStrip() {
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
       <span className="tabular-nums">Today · {plural(summary.total, "event", "events")}</span>
       <span aria-hidden>·</span>
-      <span className={cn("tabular-nums", summary.sensitive > 0 && "font-medium text-red-700 dark:text-red-300")}>{summary.sensitive.toLocaleString()} sensitive</span>
+      <span className={cn("tabular-nums", summary.sensitive > 0 && "font-medium text-destructive")}>{summary.sensitive.toLocaleString()} sensitive</span>
       <span aria-hidden>·</span>
-      <span className={cn("tabular-nums", summary.blocked > 0 && "font-medium text-amber-700 dark:text-amber-300")}>{summary.blocked.toLocaleString()} blocked</span>
+      <span className={cn("tabular-nums", summary.blocked > 0 && "font-medium text-warning")}>{summary.blocked.toLocaleString()} blocked</span>
       {mergedAgents.map((item) => {
         const parts = [item.reads && plural(item.reads, "read", "reads"), item.writes && plural(item.writes, "write", "writes"), item.execs && plural(item.execs, "exec", "execs"), item.net && `${item.net.toLocaleString()} net`].filter(Boolean);
         if (parts.length === 0) return null;
@@ -172,16 +172,16 @@ export function HistoryPage() {
       <div className="space-y-3 pt-5">
         <TodayStrip />
         <div className="flex flex-wrap items-center gap-2">
-          <label className={cn(control, "flex w-52 items-center gap-2 px-2.5")}>
+          <label className="neu-well flex h-9 w-56 items-center gap-2 pl-3 pr-1 text-xs">
             <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
             <input ref={searchRef} aria-label="Path contains" className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground" placeholder="Filter by path" value={path} onChange={(event) => setPath(event.target.value)} />
-            {path ? <button type="button" aria-label="Clear path" onClick={() => setPath("")}><X className="size-3.5 text-muted-foreground" /></button> : null}
+            {path ? <button type="button" aria-label="Clear path" className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground" onClick={() => setPath("")}><X className="size-3.5" aria-hidden /></button> : null}
           </label>
           <AgentChips choices={agentChoices} value={agents} onChange={setAgents} />
           <KindSelect value={kind} onChange={setKind} />
-          <Select
+          <CustomSelect
             ariaLabel="Time range"
-            size="default"
+            size="md"
             leadingIcon={<CalendarClock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />}
             value={range}
             onValueChange={pickRange}
@@ -232,7 +232,7 @@ export function HistoryPage() {
             </EmptyHeader>
           </Empty>
         ) : (
-          <div ref={parentRef} className="@container/list table-frame min-h-0 flex-1 overflow-y-auto rounded-xl border border-border/60 bg-card/40" onScroll={(event) => {
+          <div ref={parentRef} className="@container/list table-frame neu-card min-h-0 flex-1 overflow-y-auto" onScroll={(event) => {
             const node = event.currentTarget;
             if (node.scrollTop + node.clientHeight > node.scrollHeight - 240 && rows.length < total) load(rows.length, false);
           }}>

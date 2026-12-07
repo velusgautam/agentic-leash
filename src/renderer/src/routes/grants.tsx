@@ -1,5 +1,6 @@
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, CircleHelp, Eye, FilePlus, FileText, Folder, FolderLock, FolderPlus, KeyRound, Lock, LockOpen, Pencil, ScrollText, Search, ShieldAlert, ShieldCheck, ShieldOff, SquareTerminal, Timer, Trash2, TriangleAlert, Users, X, type LucideIcon } from "lucide-react";
+import { Activity, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, CircleHelp, CreditCard, Eye, FilePlus, FileText, Folder, FolderLock, FolderPlus, Globe, KeyRound, Lock, LockOpen, Pencil, ScrollText, Search, ShieldAlert, ShieldCheck, ShieldOff, SquareTerminal, Timer, Trash2, TriangleAlert, UserCheck, Users, X, type LucideIcon } from "lucide-react";
 import { decisionTarget } from "../../../shared/decisionView";
 import { viewGrants, type GrantSortKey, type SortDir } from "../../../shared/grantView";
 import { denyCountdown, pendingSecondsLeft, POPUP_TIMEOUT_S } from "../../../shared/pending";
@@ -19,6 +20,7 @@ import { toast, toastRevoked } from "~/components/ui/toast";
 import { useLeashData, usePending } from "~/hooks/useLeash";
 import { cn } from "~/lib/utils";
 import { v11Bridge } from "~/lib/v11Bridge";
+import type { GrantsTab } from "~/router";
 import { BlockedList, ContentFindingsSection } from "./access-parts";
 
 function remaining(expiresAt: number | null): string {
@@ -29,7 +31,27 @@ function remaining(expiresAt: number | null): string {
   return `${seconds}s`;
 }
 
-const VERDICT_ICON: Record<string, LucideIcon> = { allow: Check, pass: Check, deny: X, ask: CircleHelp };
+const VERDICT_ICON: Record<string, LucideIcon> = {
+  allow: Check,
+  pass: Check,
+  deny: X,
+  block: ShieldOff,
+  timeout: Timer,
+  ask: CircleHelp,
+  warn: TriangleAlert,
+  monitor: Eye,
+};
+
+const VERDICT_LABEL: Record<string, string> = {
+  allow: "Allowed",
+  pass: "Allowed",
+  deny: "Denied",
+  block: "Blocked",
+  timeout: "Timed out",
+  ask: "Ask",
+  warn: "Warned",
+  monitor: "Monitored",
+};
 
 function AccessPill({ access }: { access: string }) {
   const Icon = access === "write" ? Pencil : Eye;
@@ -37,8 +59,9 @@ function AccessPill({ access }: { access: string }) {
 }
 
 function VerdictPill({ verdict }: { verdict: string }) {
-  const Icon = VERDICT_ICON[verdict];
-  return <Pill tone={verdictTone(verdict)} className="shrink-0">{Icon ? <Icon className="size-3" aria-hidden /> : null}{verdict}</Pill>;
+  const Icon = VERDICT_ICON[verdict] ?? CircleHelp;
+  const label = VERDICT_LABEL[verdict] ?? verdict;
+  return <Pill tone={verdictTone(verdict)} className="shrink-0"><Icon className="size-3" aria-hidden />{label}</Pill>;
 }
 
 const agentName = (agent: string) => (agent === "*" ? "All agents" : AGENT_LABELS[agent] ?? agent);
@@ -77,26 +100,36 @@ const CONTENT_CATEGORIES: {
   key: "secrets" | "pci" | "pii" | "phi";
   title: string;
   description: string;
+  icon: LucideIcon;
+  medallionClass: string;
 }[] = [
   {
     key: "secrets",
     title: "Secrets",
     description: "API keys, tokens, private keys, JWTs, and database credentials in tool inputs and file reads.",
+    icon: KeyRound,
+    medallionClass: "icon-medallion-accent",
   },
   {
     key: "pci",
     title: "PCI (Cards/IBAN)",
     description: "Luhn-validated payment card numbers and ISO 13616 IBAN bank accounts.",
+    icon: CreditCard,
+    medallionClass: "icon-medallion-warn",
   },
   {
     key: "pii",
     title: "PII (SSN/Phone)",
     description: "US Social Security Numbers and explicitly labeled phone numbers.",
+    icon: UserCheck,
+    medallionClass: "icon-medallion-neutral",
   },
   {
     key: "phi",
     title: "PHI (Medical)",
     description: "Medical Record Numbers (MRN) and labeled ICD-10 diagnosis codes.",
+    icon: Activity,
+    medallionClass: "icon-medallion-allow",
   },
 ];
 
@@ -175,116 +208,149 @@ export function GuardToggles({ onChanged }: { onChanged?: () => void }) {
   };
 
   return (
-    <div className="space-y-5">
-      <SettingsSection title="Automatic guards (always active outside Secure Areas)">
-        <SettingsRow
-          title="Destructive commands"
-          description={
-            <span className="space-y-1.5 block">
-              <span>Ask before running rm -rf, sudo, git push --force, git reset --hard, or git clean -f.</span>
-              {guards && !guards.destructiveCommands ? (
-                <span className="flex items-center gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300">
-                  <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
-                  Warning: Destructive command guard is off. Agents can run destructive shell and git commands without asking.
-                </span>
-              ) : null}
-            </span>
-          }
-          control={
-            <Switch
-              aria-label="Destructive commands guard"
-              checked={guards?.destructiveCommands ?? true}
-              disabled={!guards}
-              onCheckedChange={(checked) => toggle("destructiveCommands", checked)}
-            />
-          }
-        />
-        <SettingsRow
-          title="Network after a secret"
-          description={
-            <span className="space-y-1.5 block">
-              <span>Ask before any network call shortly after an agent reads a Secure Area or a file containing an API key or private key.</span>
-              {guards && !guards.egressAfterSecret ? (
-                <span className="flex items-center gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300">
-                  <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
-                  Warning: Network-after-secret guard is off. Agents can make network calls after reading secrets without asking.
-                </span>
-              ) : null}
-            </span>
-          }
-          control={
-            <Switch
-              aria-label="Network after a secret guard"
-              checked={guards?.egressAfterSecret ?? true}
-              disabled={!guards}
-              onCheckedChange={(checked) => toggle("egressAfterSecret", checked)}
-            />
-          }
-        />
-        <div className="space-y-3 px-3 py-3 sm:px-4">
-          <div className="space-y-1">
-            <h3 className="text-sm font-medium text-foreground">Trusted egress hosts</h3>
-            <p className="max-w-xl text-xs leading-normal text-muted-foreground/80">
-              Network calls to these hosts pass without prompting after a secret read unless sensitive content is detected in the request. Supports wildcards like <code className="font-mono">*.domain.com</code>.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {(trustedHosts ?? []).length === 0 ? (
-              <span className="text-xs text-muted-foreground">No trusted hosts configured.</span>
-            ) : (
-              (trustedHosts ?? []).map((host) => (
-                <Pill key={host} tone="subtle" className="gap-1.5 pr-1 font-mono">
-                  <span>{host}</span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${host}`}
-                    onClick={() => handleRemoveHost(host)}
-                    className="rounded p-0.5 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
-                  >
-                    <X className="size-3" aria-hidden />
-                  </button>
-                </Pill>
-              ))
-            )}
-          </div>
-          <form className="flex flex-wrap items-center gap-2" onSubmit={handleAddHost}>
-            <input
-              aria-label="Trusted egress host"
-              placeholder="e.g. api.openai.com or *.domain.com"
-              className="h-8 min-w-48 flex-1 rounded-lg border border-border bg-background/60 px-2.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              value={hostInput}
-              onChange={(e) => {
-                setHostInput(e.target.value);
-                if (hostError) setHostError(null);
-              }}
-            />
-            <Button size="sm" type="submit" variant="outline" disabled={!trustedHosts}>
-              Add host
-            </Button>
-          </form>
-          {hostError ? <p className="text-xs text-destructive">{hostError}</p> : null}
+    <div className="space-y-6">
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-semibold text-foreground">Automatic guards (always active outside Secure Areas)</h2>
         </div>
-      </SettingsSection>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="neu-card flex flex-col justify-between gap-3 p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="icon-medallion icon-medallion-block" aria-hidden>
+                  <SquareTerminal className="size-4" />
+                </span>
+                <div className="min-w-0 space-y-1">
+                  <h3 className="text-sm font-medium text-foreground">Destructive commands</h3>
+                  <p className="text-xs leading-normal text-muted-foreground">
+                    Ask before running rm -rf, sudo, git push --force, git reset --hard, or git clean -f.
+                  </p>
+                </div>
+              </div>
+              <Switch
+                aria-label="Destructive commands guard"
+                checked={guards?.destructiveCommands ?? true}
+                disabled={!guards}
+                onCheckedChange={(checked) => toggle("destructiveCommands", checked)}
+              />
+            </div>
+            {guards && !guards.destructiveCommands ? (
+              <span className="flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300">
+                <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+                Warning: Destructive command guard is off. Agents can run destructive shell and git commands without asking.
+              </span>
+            ) : null}
+          </div>
 
-      <SettingsSection title="Content Guardrails">
-        <SettingsRow
-          title="Pipe-to-Shell Guard"
-          description="Ask before running piped remote execution or decoded shell patterns such as curl | sh or base64 -d | bash."
-          control={
-            <Switch
-              aria-label="Pipe-to-Shell Guard"
-              checked={contentGuards?.pipeToShell ?? true}
-              disabled={!contentGuards}
-              onCheckedChange={(checked) => updateContentGuard({ pipeToShell: checked })}
-            />
-          }
-        />
-        {CONTENT_CATEGORIES.map(({ key, title, description }) => (
-          <SettingsRow
-            key={key}
-            title={title}
-            description={description}
-            control={
+          <div className="neu-card flex flex-col justify-between gap-3 p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="icon-medallion icon-medallion-block" aria-hidden>
+                  <ShieldAlert className="size-4" />
+                </span>
+                <div className="min-w-0 space-y-1">
+                  <h3 className="text-sm font-medium text-foreground">Pipe-to-Shell Guard</h3>
+                  <p className="text-xs leading-normal text-muted-foreground">
+                    Ask before running piped remote execution or decoded shell patterns such as curl | sh or base64 -d | bash.
+                  </p>
+                </div>
+              </div>
+              <Switch
+                aria-label="Pipe-to-Shell Guard"
+                checked={contentGuards?.pipeToShell ?? true}
+                disabled={!contentGuards}
+                onCheckedChange={(checked) => updateContentGuard({ pipeToShell: checked })}
+              />
+            </div>
+          </div>
+
+          <div className="neu-card space-y-4 p-5 md:col-span-2">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="icon-medallion icon-medallion-warn" aria-hidden>
+                  <Globe className="size-4" />
+                </span>
+                <div className="min-w-0 space-y-1">
+                  <h3 className="text-sm font-medium text-foreground">Network after a secret</h3>
+                  <p className="max-w-2xl text-xs leading-normal text-muted-foreground">
+                    Ask before any network call shortly after an agent reads a Secure Area or a file containing an API key or private key.
+                  </p>
+                </div>
+              </div>
+              <Switch
+                aria-label="Network after a secret guard"
+                checked={guards?.egressAfterSecret ?? true}
+                disabled={!guards}
+                onCheckedChange={(checked) => toggle("egressAfterSecret", checked)}
+              />
+            </div>
+            {guards && !guards.egressAfterSecret ? (
+              <span className="flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300">
+                <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+                Warning: Network-after-secret guard is off. Agents can make network calls after reading secrets without asking.
+              </span>
+            ) : null}
+            <div className="neu-well space-y-3 p-3.5">
+              <div className="space-y-1">
+                <h4 className="text-xs font-semibold text-foreground">Trusted egress hosts</h4>
+                <p className="max-w-xl text-xs leading-normal text-muted-foreground">
+                  Network calls to these hosts pass without prompting after a secret read unless sensitive content is detected in the request. Supports wildcards like <code className="font-mono">*.domain.com</code>.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(trustedHosts ?? []).length === 0 ? (
+                  <span className="text-xs text-muted-foreground">No trusted hosts configured.</span>
+                ) : (
+                  (trustedHosts ?? []).map((host) => (
+                    <Pill key={host} tone="subtle" className="gap-1 py-0.5 pr-0.5 pl-2.5 font-mono">
+                      <span>{host}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${host}`}
+                        onClick={() => handleRemoveHost(host)}
+                        className="inline-flex size-8 min-h-8 min-w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <X className="size-3.5" aria-hidden />
+                      </button>
+                    </Pill>
+                  ))
+                )}
+              </div>
+              <form className="flex flex-wrap items-center gap-2" onSubmit={handleAddHost}>
+                <input
+                  aria-label="Trusted egress host"
+                  placeholder="e.g. api.openai.com or *.domain.com"
+                  className="neu-well h-8 min-w-48 flex-1 px-2.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  value={hostInput}
+                  onChange={(e) => {
+                    setHostInput(e.target.value);
+                    if (hostError) setHostError(null);
+                  }}
+                />
+                <Button size="sm" type="submit" variant="outline" className="min-h-8" disabled={!trustedHosts}>
+                  Add host
+                </Button>
+              </form>
+              {hostError ? <p className="text-xs text-destructive">{hostError}</p> : null}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-base font-semibold text-foreground">Content Guardrails</h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          {CONTENT_CATEGORIES.map(({ key, title, description, icon: CategoryIcon, medallionClass }) => (
+            <div key={key} className="neu-card flex items-start justify-between gap-3 p-5">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className={cn("icon-medallion", medallionClass)} aria-hidden>
+                  <CategoryIcon className="size-4" />
+                </span>
+                <div className="min-w-0 space-y-1">
+                  <h3 className="text-sm font-medium text-foreground">{title}</h3>
+                  <p className="text-xs leading-normal text-muted-foreground">{description}</p>
+                </div>
+              </div>
               <Select
                 ariaLabel={`${title} guardrail`}
                 size="default"
@@ -293,10 +359,10 @@ export function GuardToggles({ onChanged }: { onChanged?: () => void }) {
                 onValueChange={(next) => updateContentGuard({ [key]: next })}
                 options={CONTENT_LANE_OPTIONS}
               />
-            }
-          />
-        ))}
-      </SettingsSection>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
@@ -531,7 +597,7 @@ export function SecureAreasManager({ compact = false }: { compact?: boolean }) {
                   ref={patternInputRef}
                   aria-label="Secure Area path or pattern"
                   placeholder="~/Work/secrets or *.pem"
-                  className="h-8 w-full rounded-lg border border-border bg-background/60 px-2.5 font-mono text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="neu-well h-8 w-full px-2.5 font-mono text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   value={pattern}
                   onChange={(e) => setPattern(e.target.value)}
                 />
@@ -541,7 +607,7 @@ export function SecureAreasManager({ compact = false }: { compact?: boolean }) {
                 <input
                   aria-label="Secure Area label"
                   placeholder="Work API keys"
-                  className="h-8 w-full rounded-lg border border-border bg-background/60 px-2.5 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="neu-well h-8 w-full px-2.5 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   value={label}
                   onChange={(e) => {
                     autoLabelRef.current = null;
@@ -599,7 +665,7 @@ export function SecureAreasManager({ compact = false }: { compact?: boolean }) {
           return (
             <div
               key={groupKey}
-              className="overflow-hidden rounded-xl border border-border/60 bg-card/40 text-foreground shadow-xs/5"
+              className="neu-card overflow-hidden text-foreground"
             >
               <button
                 type="button"
@@ -612,11 +678,26 @@ export function SecureAreasManager({ compact = false }: { compact?: boolean }) {
                 }
                 className={cn(
                   "flex w-full items-center justify-between gap-3 px-4 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  compact ? "py-2.5" : "py-3",
+                  compact ? "py-2.5" : "py-3.5",
                 )}
               >
-                <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                  <Chevron className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <Chevron className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <span
+                    className={cn(
+                      "icon-medallion icon-medallion-sm",
+                      groupKey === "custom"
+                        ? "icon-medallion-allow"
+                        : groupKey === "blocked"
+                          ? "icon-medallion-block"
+                          : groupKey === "secrets" || groupKey === "project_secrets"
+                            ? "icon-medallion-warn"
+                            : "icon-medallion-accent",
+                    )}
+                    aria-hidden
+                  >
+                    <FolderLock className="size-4" />
+                  </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-foreground">{info.title}</span>
@@ -646,7 +727,7 @@ export function SecureAreasManager({ compact = false }: { compact?: boolean }) {
                           <span className="text-xs font-medium sm:text-sm">{area.label}</span>
                           {!area.builtin || area.group === "custom" ? <Pill tone="subtle">Custom</Pill> : null}
                         </div>
-                        <div className="truncate font-mono text-xs text-muted-foreground" title={area.pattern}>{area.pattern}</div>
+                        <code className="neu-well inline-block max-w-full truncate px-2 py-0.5 font-mono text-xs text-muted-foreground" title={area.pattern}>{area.pattern}</code>
                       </div>
                       <div className="flex items-center gap-2">
                         <label className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -790,9 +871,9 @@ function GrantRow({ grant, mono, Icon, onRevoke }: { grant: Grant; mono: string;
           <Button
             size="sm"
             variant="destructive-outline"
-            className="group h-8 gap-1.5 px-2.5 text-xs hover:border-rose-500/50 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-all duration-200"
+            className="group h-8 gap-1.5 px-2.5 text-xs hover:border-rose-500/50 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-[color,background-color,border-color] duration-200"
           >
-            <ShieldOff className="size-3.5 text-muted-foreground group-hover:text-rose-500 group-hover:scale-110 transition-all duration-200" aria-hidden />
+            <ShieldOff className="size-3.5 text-muted-foreground group-hover:text-rose-500 group-hover:scale-110 transition-[color,transform] duration-200" aria-hidden />
             <span>Revoke</span>
           </Button>
         }
@@ -894,7 +975,16 @@ export function GrantsPage() {
   }, subscribeGrants, NO_GRANTS, 15000);
   const decisions = useLeashData(() => window.leash.listDecisions(), subscribeLog, NO_DECISIONS, 10000);
   const pending = usePending();
-  const [tab, setTab] = useState("active");
+  const { tab = "active" } = useSearch({ from: "/grants" });
+  const navigate = useNavigate({ from: "/grants" });
+  const setTab = (next: string) => {
+    const valid: GrantsTab =
+      next === "secure-areas" || next === "blocked" || next === "log" ? next : "active";
+    void navigate({
+      search: valid === "active" ? {} : { tab: valid },
+      replace: true,
+    });
+  };
   const [agent, setAgent] = useState("all");
   const [sort, setSort] = useState<GrantSortKey>("approved");
   const [dir, setDir] = useState<SortDir>("desc");
@@ -946,11 +1036,11 @@ export function GrantsPage() {
         </SettingsSection>
       ) : null}
       <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
-        <TabsList>
-          <TabsTab value="active">Active</TabsTab>
-          <TabsTab value="secure-areas">Secure Areas</TabsTab>
-          <TabsTab value="blocked">Blocked</TabsTab>
-          <TabsTab value="log">Log</TabsTab>
+        <TabsList className="segmented-track border-0">
+          <TabsTab value="active" className="rounded-full px-3.5 py-1.5 data-active:bg-card data-active:shadow-xs">Active</TabsTab>
+          <TabsTab value="secure-areas" className="rounded-full px-3.5 py-1.5 data-active:bg-card data-active:shadow-xs">Secure Areas</TabsTab>
+          <TabsTab value="blocked" className="rounded-full px-3.5 py-1.5 data-active:bg-card data-active:shadow-xs">Blocked</TabsTab>
+          <TabsTab value="log" className="rounded-full px-3.5 py-1.5 data-active:bg-card data-active:shadow-xs">Log</TabsTab>
         </TabsList>
         <TabsPanel value="active" className="space-y-4">
           <SettingsSection title="Active session allows">
@@ -976,10 +1066,10 @@ export function GrantsPage() {
                   <Button
                     size="sm"
                     variant="destructive-outline"
-                    className="group h-8 gap-1.5 px-2.5 text-xs hover:border-rose-500/50 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-all duration-200"
+                    className="group h-8 gap-1.5 px-2.5 text-xs hover:border-rose-500/50 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-[color,background-color,border-color] duration-200"
                     onClick={() => onRevokeSessionAllow(allow)}
                   >
-                    <ShieldOff className="size-3.5 text-muted-foreground group-hover:text-rose-500 group-hover:scale-110 transition-all duration-200" aria-hidden />
+                    <ShieldOff className="size-3.5 text-muted-foreground group-hover:text-rose-500 group-hover:scale-110 transition-[color,transform] duration-200" aria-hidden />
                     <span>Revoke</span>
                   </Button>
                 </div>
@@ -1006,7 +1096,7 @@ export function GrantsPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="group h-8 rounded-lg gap-1.5 px-2.5 text-xs border-border/70 bg-card/60 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-500/40 hover:bg-rose-500/10 transition-all duration-200"
+                  className="group h-8 rounded-lg gap-1.5 px-2.5 text-xs border-border/70 bg-card/60 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-500/40 hover:bg-rose-500/10 transition-[color,background-color,border-color] duration-200"
                   disabled={grants.length === 0 && sessionAllows.length === 0}
                 >
                   <ShieldOff className="size-3.5" />
@@ -1024,7 +1114,7 @@ export function GrantsPage() {
               size="sm"
               aria-pressed={lockdown}
               className={cn(
-                "group h-8 rounded-lg gap-1.5 px-2.5 text-xs transition-all duration-200",
+                "group h-8 rounded-lg gap-1.5 px-2.5 text-xs transition-[color,background-color,border-color] duration-200",
                 lockdown ? "" : "border-border/70 bg-card/60 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-500/40 hover:bg-rose-500/10",
               )}
               onClick={() => {
@@ -1038,9 +1128,9 @@ export function GrantsPage() {
               }}
             >
               {lockdown ? (
-                <Lock className="size-3.5 text-white animate-pulse group-hover:scale-110 transition-transform duration-200" />
+                <Lock className="size-3.5 text-white animate-pulse motion-reduce:animate-none group-hover:scale-110 transition-transform duration-200" />
               ) : (
-                <LockOpen className="size-3.5 text-muted-foreground group-hover:text-rose-500 group-hover:scale-110 transition-all duration-200" />
+                <LockOpen className="size-3.5 text-muted-foreground group-hover:text-rose-500 group-hover:scale-110 transition-[color,transform] duration-200" />
               )}
               <span>{lockdown ? "End lockdown" : "Lockdown"}</span>
             </Button>
@@ -1049,7 +1139,7 @@ export function GrantsPage() {
                 <Button
                   variant="destructive"
                   size="sm"
-                  className="group h-8 rounded-lg gap-1.5 px-2.5 text-xs transition-all duration-200"
+                  className="group h-8 rounded-lg gap-1.5 px-2.5 text-xs transition-[color,background-color,border-color] duration-200"
                   disabled={grants.length === 0 && sessionAllows.length === 0 && lockdown}
                 >
                   <ShieldOff className="size-3.5" />
@@ -1074,21 +1164,26 @@ export function GrantsPage() {
         <TabsPanel value="blocked"><BlockedList /></TabsPanel>
         <TabsPanel value="log" className="space-y-6">
           <SettingsSection title="Decisions, last 30 days">
-            {decisions.length === 0 ? <p className="flex items-center gap-2 px-4 py-4 text-sm text-muted-foreground"><ScrollText className="size-4" aria-hidden />No decisions yet</p> : null}
-            {decisions.map((row) => (
-              <div key={row.id} className="flex items-center gap-3 px-4 py-2.5 text-sm whitespace-nowrap">
-                <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">{new Date(row.ts).toLocaleString()}</span>
-                <span className="shrink-0"><Agent agent={row.agent} /></span>
-                <span className="shrink-0 font-mono text-xs">{row.tool}</span>
-                <VerdictPill verdict={row.verdict} />
-                <span className="min-w-0 flex-1 truncate font-mono text-xs" title={decisionTarget(row)}>{decisionTarget(row)}</span>
-                {row.reason ? <span className="max-w-[40%] shrink-0 truncate text-xs text-muted-foreground" title={row.reason}>{row.reason}</span> : null}
-                {row.durationMs !== null ? <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{row.durationMs} ms</span> : null}
-                {row.verdict === "deny" || row.verdict === "timeout" ? (
-                  <Button size="sm" variant="ghost" className="h-6 shrink-0" title="Remove blocks that match this, so the next try opens the popup" onClick={() => void window.leash.releaseDecision(row.id).then((count) => { toast({ title: count ? "It will ask again" : "Nothing is blocking this", description: count ? "Tell the agent to retry." : "The next try already opens the popup." }); })}>Ask again</Button>
-                ) : null}
+            {decisions.length === 0 ? <p className="flex items-center gap-2 px-4 py-4 text-sm text-muted-foreground"><ScrollText className="size-4" aria-hidden />No decisions yet</p> : (
+              <div className="overflow-x-auto">
+                <div className="min-w-max divide-y divide-border/50">
+                  {decisions.map((row) => (
+                    <div key={row.id} className="flex items-center gap-3 px-4 py-2.5 text-sm whitespace-nowrap">
+                      <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">{new Date(row.ts).toLocaleString()}</span>
+                      <span className="shrink-0"><Agent agent={row.agent} /></span>
+                      <span className="shrink-0 font-mono text-xs">{row.tool}</span>
+                      <VerdictPill verdict={row.verdict} />
+                      <span className="min-w-48 max-w-md flex-1 truncate font-mono text-xs" title={decisionTarget(row)}>{decisionTarget(row)}</span>
+                      {row.reason ? <span className="max-w-xs shrink-0 truncate text-xs text-muted-foreground" title={row.reason}>{row.reason}</span> : null}
+                      {row.durationMs !== null ? <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{row.durationMs} ms</span> : null}
+                      {row.verdict === "deny" || row.verdict === "timeout" ? (
+                        <Button size="sm" variant="ghost" className="h-8 min-h-8 shrink-0 px-2.5 text-xs" title="Remove blocks that match this, so the next try opens the popup" onClick={() => void window.leash.releaseDecision(row.id).then((count) => { toast({ title: count ? "It will ask again" : "Nothing is blocking this", description: count ? "Tell the agent to retry." : "The next try already opens the popup." }); })}>Ask again</Button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
               </div>
-            ))}
+            )}
           </SettingsSection>
           <ContentFindingsSection />
         </TabsPanel>
