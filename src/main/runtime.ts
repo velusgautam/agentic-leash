@@ -127,7 +127,7 @@ import { LOGIN_AGENT_LABEL } from "./loginItem";
 import { publishClaudeRules } from "./rulesMode";
 import { formatGracefulQuitCommand, parsePs, percentiles, restartTargets } from "./system";
 import { readUiState, writeUiState } from "./uiState";
-import { removeLeftovers, uninstallLeftovers } from "./uninstall";
+import { cleanupLegacyHermes, removeLeftovers, uninstallLeftovers } from "./uninstall";
 import { FdaHelperCoordinator, hasFullDiskAccess, openFullDiskAccess, pauseHelperDaemon, resumeHelperDaemon, type ExecFunction } from "./fullDisk";
 import { desktopAppPresent, rememberOnboarding, setupReady, type HelperState, type SetupAgent, type SetupStatus } from "../shared/setup";
 import { readTcc } from "./tcc";
@@ -448,6 +448,7 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
   } catch {
     /* socket stays down; hooks fall back */
   }
+  cleanupLegacyHermes(home);
 
   const agentInstalled = (id: AgentId): boolean => {
     if (id === "claude-code") return existsSync(claudeRoot()) || desktopAppPresent("Claude", home, existsSync);
@@ -1679,6 +1680,7 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
     }
     uninstalling = true;
     for (const agent of ["claude-code", "cursor", "codex", "gemini", "antigravity"] as const) uninstallAgent(agent);
+    cleanupLegacyHermes(home);
     publishClaudeRules(db, join(claudeRoot(), "settings.json"), home, false);
     const uid = process.getuid?.();
     if (uid !== undefined) {

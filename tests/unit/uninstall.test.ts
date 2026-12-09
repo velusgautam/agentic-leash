@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backupTargets, writeWithBackup, writtenBackups } from "../../src/main/backup";
 import { mergeAntigravityHooks, mergeClaudeHooks, mergeCodexHooks, mergeCursorHooks, mergeGeminiHooks, removeAntigravityHooks, removeClaudeHooks, removeCodexHooks, removeCursorHooks, removeGeminiHooks } from "../../src/main/hookInstall";
-import { removeLeftovers, uninstallLeftovers } from "../../src/main/uninstall";
+import { cleanupLegacyHermes, removeLeftovers, uninstallLeftovers } from "../../src/main/uninstall";
 
 const COMMAND = "ELECTRON_RUN_AS_NODE=1 /app/leash leash-hook.js";
 
@@ -173,5 +173,73 @@ describe("removeLeftovers", () => {
     removeLeftovers(uninstallLeftovers({ home, claudeRoot, userData, historyDir: systemHistory, systemHistory }));
     expect(existsSync(join(dir, "file"))).toBe(true);
     expect(existsSync(join(home, "notes.txt"))).toBe(true);
+  });
+});
+
+describe("cleanupLegacyHermes", () => {
+  it("strips only the marked block from config.yaml and removes legacy hook script and backups", () => {
+    const { home } = setup();
+    const configPath = join(home, ".hermes/config.yaml");
+    const hookScript = join(home, ".hermes/agent-hooks/agentic-leash.sh");
+    const userHook = join(home, ".hermes/agent-hooks/custom.sh");
+    const backup1 = join(home, ".hermes/config.yaml.agentic-leash.bak");
+    const backup2 = join(home, ".hermes/config.yaml.agentic-leash.bak.1");
+    const userBackup = join(home, ".hermes/config.yaml.bak");
+
+    seed(
+      configPath,
+      [
+        "model: gpt-5",
+        "",
+        "# agentic-leash:start",
+        "hooks:",
+        "  fail_closed: true",
+        "  command: ~/.hermes/agent-hooks/agentic-leash.sh",
+        "# agentic-leash:end",
+        "",
+        "theme: nord",
+        "",
+      ].join("\n"),
+    );
+    seed(hookScript, "#!/bin/sh\necho hi\n");
+    seed(userHook, "#!/bin/sh\necho keep\n");
+    seed(backup1, "old1");
+    seed(backup2, "old2");
+    seed(userBackup, "keep-backup");
+
+    cleanupLegacyHermes(home);
+
+    expect(readFileSync(configPath, "utf8")).toBe("model: gpt-5\n\ntheme: nord\n");
+    expect(existsSync(hookScript)).toBe(false);
+    expect(existsSync(backup1)).toBe(false);
+    expect(existsSync(backup2)).toBe(false);
+    expect(readFileSync(userHook, "utf8")).toBe("#!/bin/sh\necho keep\n");
+    expect(readFileSync(userBackup, "utf8")).toBe("keep-backup");
+  });
+
+  it("preserves line separation when adjacent lines surround the marked block", () => {
+    const { home } = setup();
+    const configPath = join(home, ".hermes/config.yaml");
+    seed(
+      configPath,
+      [
+        "model: gpt-5",
+        "# agentic-leash:start",
+        "hooks:",
+        "  fail_closed: true",
+        "# agentic-leash:end",
+        "theme: nord",
+        "",
+      ].join("\n"),
+    );
+
+    cleanupLegacyHermes(home);
+
+    expect(readFileSync(configPath, "utf8")).toBe("model: gpt-5\ntheme: nord\n");
+  });
+
+  it("is a no-op when ~/.hermes does not exist", () => {
+    const { home } = setup();
+    expect(() => cleanupLegacyHermes(home)).not.toThrow();
   });
 });

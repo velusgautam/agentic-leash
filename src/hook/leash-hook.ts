@@ -23,6 +23,11 @@ export function resolveHookHistoryPath(home = homeDir()): string {
 
 const invoked = process.argv[1]?.includes("leash-hook");
 const named = process.argv[2];
+if (invoked && named === "hermes") {
+  // Legacy Hermes hooks installed before removal should pass through cleanly instead of being treated as Claude.
+  process.stdout.write("{}\n");
+  process.exit(0);
+}
 const entry = named === "cursor" || named === "codex" || named === "gemini" || named === "antigravity" ? named : "claude";
 
 if (invoked && process.argv.includes("--sweep")) {
