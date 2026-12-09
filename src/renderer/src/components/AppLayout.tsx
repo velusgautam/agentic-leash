@@ -248,24 +248,27 @@ function MainNav({ pathname, agents }: { pathname: string; agents: readonly { id
     <>
       <SidebarGroup className="p-0">
         <SidebarMenu className="gap-1">
-          {MAIN_NAV.map(({ to, label, icon: Icon }) => (
-            <SidebarMenuItem key={to}>
-              <SidebarMenuButton
-                className="group min-h-9 group-data-[collapsible=icon]:!size-10 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:mx-auto"
-                isActive={pathname === to}
-                tooltip={label}
-                render={<Link to={to} />}
-              >
-                <Icon
-                  className={cn(
-                    "size-4 shrink-0 group-data-[collapsible=icon]:size-5 transition-[color,transform] duration-200",
-                    pathname === to ? "text-primary" : "text-muted-foreground group-hover:text-foreground group-hover:scale-105",
-                  )}
-                />
-                <span className="truncate group-data-[collapsible=icon]:hidden transition-colors duration-200 group-hover:text-foreground">{label}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
+          {MAIN_NAV.map(({ to, label, icon: Icon, iconActive, iconHover }) => {
+            const active = pathname === to;
+            return (
+              <SidebarMenuItem key={to}>
+                <SidebarMenuButton
+                  className="group min-h-9 group-data-[collapsible=icon]:!size-10 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:mx-auto"
+                  isActive={active}
+                  tooltip={label}
+                  render={<Link to={to} />}
+                >
+                  <Icon
+                    className={cn(
+                      "size-4 shrink-0 group-data-[collapsible=icon]:size-5 transition-[color,transform] duration-150 group-hover:scale-105",
+                      active ? iconActive : cn("text-muted-foreground", iconHover),
+                    )}
+                  />
+                  <span className={cn("truncate group-data-[collapsible=icon]:hidden transition-colors duration-150 group-hover:text-foreground", active && "font-semibold text-foreground")}>{label}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            );
+          })}
         </SidebarMenu>
       </SidebarGroup>
       <div className="mx-1 mt-3 border-t border-sidebar-border" role="separator" />
@@ -299,27 +302,35 @@ function SettingsNav({ pathname }: { pathname: string }) {
       <SidebarMenu className="gap-1">
         <SidebarMenuItem>
           <SidebarMenuButton
-            className="min-h-9 group-data-[collapsible=icon]:!size-10 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:mx-auto"
+            className="group min-h-9 group-data-[collapsible=icon]:!size-10 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:mx-auto"
             tooltip="Back"
             render={<Link to="/dashboard" />}
           >
-            <ArrowLeft className="size-4 shrink-0 group-data-[collapsible=icon]:size-5" />
-            <span className="truncate group-data-[collapsible=icon]:hidden">Back</span>
+            <ArrowLeft className="size-4 shrink-0 text-muted-foreground transition-[color,transform] duration-150 group-hover:-translate-x-0.5 group-hover:text-primary group-data-[collapsible=icon]:size-5" />
+            <span className="truncate group-data-[collapsible=icon]:hidden transition-colors duration-150 group-hover:text-foreground">Back</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
-        {SETTINGS_SECTIONS.map(({ id, label, icon: Icon }) => (
-          <SidebarMenuItem key={id}>
-            <SidebarMenuButton
-              className="min-h-9 group-data-[collapsible=icon]:!size-10 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:mx-auto"
-              isActive={pathname === `/settings/${id}`}
-              tooltip={label}
-              render={<Link to="/settings/$section" params={{ section: id }} />}
-            >
-              <Icon className="size-4 shrink-0 group-data-[collapsible=icon]:size-5" />
-              <span className="truncate group-data-[collapsible=icon]:hidden">{label}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        ))}
+        {SETTINGS_SECTIONS.map(({ id, label, icon: Icon, iconActive, iconHover }) => {
+          const active = pathname === `/settings/${id}`;
+          return (
+            <SidebarMenuItem key={id}>
+              <SidebarMenuButton
+                className="group min-h-9 group-data-[collapsible=icon]:!size-10 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:mx-auto"
+                isActive={active}
+                tooltip={label}
+                render={<Link to="/settings/$section" params={{ section: id }} />}
+              >
+                <Icon
+                  className={cn(
+                    "size-4 shrink-0 group-data-[collapsible=icon]:size-5 transition-[color,transform] duration-150 group-hover:scale-105",
+                    active ? iconActive : cn("text-muted-foreground", iconHover),
+                  )}
+                />
+                <span className={cn("truncate group-data-[collapsible=icon]:hidden transition-colors duration-150 group-hover:text-foreground", active && "font-semibold text-foreground")}>{label}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          );
+        })}
       </SidebarMenu>
     </SidebarGroup>
   );
@@ -505,12 +516,12 @@ function AppShell() {
               <SidebarMenu className="gap-1">
                 <SidebarMenuItem className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
                   <SidebarMenuButton
-                    className="min-h-9 min-w-0 flex-1 group-data-[collapsible=icon]:!size-10 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:mx-auto"
+                    className="group min-h-9 min-w-0 flex-1 group-data-[collapsible=icon]:!size-10 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:mx-auto"
                     tooltip="Settings"
                     render={<Link to="/settings/$section" params={{ section: "general" }} />}
                   >
-                    <Settings className="size-4 shrink-0 group-data-[collapsible=icon]:size-5" />
-                    <span className="truncate group-data-[collapsible=icon]:hidden">Settings</span>
+                    <Settings className="size-4 shrink-0 text-muted-foreground transition-[color,transform] duration-150 group-hover:scale-105 group-hover:text-primary group-data-[collapsible=icon]:size-5" />
+                    <span className="truncate group-data-[collapsible=icon]:hidden transition-colors duration-150 group-hover:text-foreground">Settings</span>
                   </SidebarMenuButton>
                   <span className="group-data-[collapsible=icon]:hidden">
                     <UpdatePill />
