@@ -36,6 +36,7 @@ let unlock = (): void => undefined;
 let trayStatus = (): TrayStatus | undefined => undefined;
 let endGrant = (_id: number): void => undefined;
 let endTemporary = (_agent?: string): void => undefined;
+let disposeRuntime = (): void => undefined;
 let updater: UpdaterController | null = null;
 // The menu-bar title shows ⚠ for a while after a secret or startup file is touched.
 const ALERT_BADGE_MS = 2 * 60 * 1000;
@@ -307,11 +308,27 @@ function registerLoginItem(): void {
   }
 }
 
+function prepareForQuit(): void {
+  quitting = true;
+  // Closing or hiding a vibrancy window can hang AppKit on headless macOS runners.
+  if (win && !win.isDestroyed()) win.setVibrancy(null);
+  for (const note of pendingNotes.values()) note.close();
+  pendingNotes.clear();
+  if (approval && !approval.isDestroyed()) approval.destroy();
+  approval = null;
+  presentingApproval = false;
+  returnFocus = false;
+  if (tray && !tray.isDestroyed()) tray.destroy();
+  tray = null;
+  updater?.stop();
+  disposeRuntime();
+}
+
 // Cmd+Q is a native terminate, so the Hide menu accelerator never sees it.
 // JS app.quit() (tray Quit, tests) sets the flag first. Dock Quit is the same event as Cmd+Q.
 const nativeQuit = app.quit.bind(app);
 app.quit = () => {
-  quitting = true;
+  prepareForQuit();
   nativeQuit();
 };
 
@@ -334,17 +351,17 @@ if (!app.requestSingleInstanceLock()) {
     powerMonitor.on("lock-screen", () => onLock());
     powerMonitor.on("suspend", () => onLock());
     powerMonitor.on("shutdown", () => {
-      quitting = true;
+      prepareForQuit();
     });
     registerLoginItem();
     if (!app.isPackaged) app.dock?.setIcon(appIcon);
-    await seedTrayPreferredPosition();
+    if (process.env.AGENTIC_LEASH_SKIP_SETUP !== "1") await seedTrayPreferredPosition();
     tray = new Tray(trayIcon);
     applyTrayAutosave(tray);
     tray.setToolTip("Agentic Leash");
     tray.on("click", () => tray?.popUpContextMenu(trayMenu()));
     tray.on("right-click", () => tray?.popUpContextMenu(trayMenu()));
-    ({ revokeAll, unlock, onLock, trayStatus, endGrant, endTemporary } = startRuntime({
+    ({ revokeAll, unlock, onLock, trayStatus, endGrant, endTemporary, dispose: disposeRuntime } = startRuntime({
       userData: app.getPath("userData"),
       openApproval,
       closeApproval,
@@ -387,7 +404,10 @@ if (!app.requestSingleInstanceLock()) {
     const hidden = process.argv.includes("--hidden");
     win = createWindow(!hidden);
     win.on("close", (event) => {
-      if (quitting) return;
+      if (quitting) {
+        if (win && !win.isDestroyed()) win.setVibrancy(null);
+        return;
+      }
       event.preventDefault();
       hideToMenuBar();
     });
@@ -402,7 +422,7 @@ if (!app.requestSingleInstanceLock()) {
         }
       },
       prepareQuit: () => {
-        quitting = true;
+        prepareForQuit();
       },
       notifyAvailable: (version) => {
         if (!win?.isVisible()) {

@@ -1,14 +1,12 @@
-import { connect } from "node:net";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { launch } from "./launch";
+import { connectBroker, launch } from "./launch";
 
 test("an approval request opens the popup with one-click choices", async () => {
   const app = await launch();
   await app.firstWindow();
   const home = await app.evaluate(() => process.env.AGENTIC_LEASH_HOME!);
-  const socket = connect(join(home, ".agentic-leash", "agentic-leash.sock"));
-  await new Promise((resolve) => socket.once("connect", resolve));
+  const socket = await connectBroker(home);
   const projectDir = join(home, "Documents", "project");
   const request = {
     agent: "cursor",
@@ -91,8 +89,7 @@ test("allow all approves every waiting request for this session", async () => {
   const app = await launch();
   const win = await app.firstWindow();
   const home = await app.evaluate(() => process.env.AGENTIC_LEASH_HOME!);
-  const socket = connect(join(home, ".agentic-leash", "agentic-leash.sock"));
-  await new Promise((resolve) => socket.once("connect", resolve));
+  const socket = await connectBroker(home);
   for (const name of ["a", "b"]) {
     const dir = join(home, "Documents", name);
     const request = { agent: "cursor", event: "preToolUse", tool: "Read", access: "read", paths: [join(dir, "src", "index.ts")], cwd: dir };
@@ -114,8 +111,7 @@ test("always allow folder adds the folder to Custom Secure Areas", async () => {
   const app = await launch();
   const win = await app.firstWindow();
   const home = await app.evaluate(() => process.env.AGENTIC_LEASH_HOME!);
-  const socket = connect(join(home, ".agentic-leash", "agentic-leash.sock"));
-  await new Promise((resolve) => socket.once("connect", resolve));
+  const socket = await connectBroker(home);
   const projectDir = join(home, "Documents", "always-proj");
   const request = { agent: "cursor", event: "preToolUse", tool: "Read", access: "read", paths: [join(projectDir, "src", "app.ts")], cwd: projectDir };
   socket.write(`${JSON.stringify({ id: "e2e-always", request })}\n`);
@@ -135,8 +131,7 @@ test("a secret request is high risk, never offers Always allow folder, focuses D
   const app = await launch();
   const win = await app.firstWindow();
   const home = await app.evaluate(() => process.env.AGENTIC_LEASH_HOME!);
-  const socket = connect(join(home, ".agentic-leash", "agentic-leash.sock"));
-  await new Promise((resolve) => socket.once("connect", resolve));
+  const socket = await connectBroker(home);
   const askSecret = (id: string) =>
     socket.write(`${JSON.stringify({ id, request: { agent: "claude-code", event: "PreToolUse", tool: "Read", access: "read", paths: [join(home, ".ssh", "id_ed25519")], cwd: home } })}\n`);
   askSecret("e2e-secret-1");
@@ -166,8 +161,7 @@ test("a denial can be undone, and denied requests show under Blocked until clear
   const app = await launch();
   const win = await app.firstWindow();
   const home = await app.evaluate(() => process.env.AGENTIC_LEASH_HOME!);
-  const socket = connect(join(home, ".agentic-leash", "agentic-leash.sock"));
-  await new Promise((resolve) => socket.once("connect", resolve));
+  const socket = await connectBroker(home);
   const docsDir = join(home, "Documents", "x");
   const ask = (id: string, path: string) =>
     socket.write(`${JSON.stringify({ id, request: { agent: "cursor", event: "preToolUse", tool: "Read", access: "read", paths: [path], cwd: docsDir, sessionId: "s1" } })}\n`);

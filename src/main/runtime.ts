@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statfsSync, statSync, watch, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, type FSWatcher, lstatSync, mkdirSync, readdirSync, readFileSync, statfsSync, statSync, watch, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
@@ -206,7 +206,7 @@ const broadcast = (channel: string, payload?: unknown) => {
   for (const window of BrowserWindow.getAllWindows()) if (!window.webContents.isDestroyed()) window.webContents.send(channel, payload);
 };
 
-export function startRuntime(options: { userData: string; openApproval: () => void; closeApproval: () => void; setPending: (count: number) => void; notify: (title: string, body: string) => void; finishUninstall: () => void; disableLoginItem: () => void; onStatus?: (status: { count: number; lockdown: boolean }) => void; onAlert?: () => void; notifyPending?: (item: PendingRequest, decide: (decision: "allow" | "deny") => void) => (() => void) | void }): { revokeAll: () => { revoked: number }; unlock: () => void; onLock: () => void; trayStatus: () => TrayStatus; endGrant: (id: number) => void; endTemporary: (agent?: string) => void; setAutoAcceptMode: (seconds: number, agent?: AgentId | "*") => AutoAcceptModeState; disableAutoAcceptMode: () => void; setGodMode: (seconds: number, agent?: AgentId | "*") => GodModeState; disableGodMode: () => void } {
+export function startRuntime(options: { userData: string; openApproval: () => void; closeApproval: () => void; setPending: (count: number) => void; notify: (title: string, body: string) => void; finishUninstall: () => void; disableLoginItem: () => void; onStatus?: (status: { count: number; lockdown: boolean }) => void; onAlert?: () => void; notifyPending?: (item: PendingRequest, decide: (decision: "allow" | "deny") => void) => (() => void) | void }): { revokeAll: () => { revoked: number }; unlock: () => void; onLock: () => void; trayStatus: () => TrayStatus; endGrant: (id: number) => void; endTemporary: (agent?: string) => void; setAutoAcceptMode: (seconds: number, agent?: AgentId | "*") => AutoAcceptModeState; disableAutoAcceptMode: () => void; setGodMode: (seconds: number, agent?: AgentId | "*") => GodModeState; disableGodMode: () => void; dispose: () => void } {
   const db = openGrantsDb(grantsDbPath());
   collapseGrantDupes(db);
   const home = homeDir();
@@ -541,19 +541,25 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
   const claudeJson = () => join(home, ".claude.json");
   void scan().catch((error) => console.error(error));
 
+  let disposed = false;
+  const watchers: FSWatcher[] = [];
   let timer: NodeJS.Timeout | null = null;
   const rescan = () => {
+    if (disposed) return;
     if (timer) clearTimeout(timer);
-    timer = setTimeout(() => void scan().catch((error) => console.error(error)), 300);
+    timer = setTimeout(() => {
+      if (!disposed) void scan().catch((error) => console.error(error));
+    }, 300);
   };
   for (const path of [claudeRoot(), join(home, ".claude.json"), ...cursorWatchPaths(join(home, ".cursor"), cursorStateDb()), join(home, ".t3/userdata/settings.json")]) {
     try {
-      watch(path, rescan);
+      watchers.push(watch(path, rescan));
     } catch {
       /* missing config files are normal */
     }
   }
-  setInterval(() => {
+  const trustCheckpointInterval = setInterval(() => {
+    if (disposed) return;
     if (applyDueClaudeTrust(db, claudeJson(), Date.now()).length) rescan();
     try {
       checkpointGrantsDb(db);
@@ -561,13 +567,14 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
       /* ignore checkpoint error */
     }
   }, 30_000);
+  trustCheckpointInterval.unref?.();
 
   let lastStatsSig = "";
   let lastHealthSig = "";
   const notifiedPaths = new Map<string, number>();
   let lastAlert: TrayStatus["alert"] = null;
   const pollHistory = () => {
-    if (uninstalling || historyPaused) return;
+    if (disposed || uninstalling || historyPaused) return;
     try {
       const { primary, secondary } = getHistoryPaths();
       let rows: HistoryRow[] = [];
@@ -636,10 +643,12 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
     }
   };
   pollHistory();
-  setInterval(pollHistory, 500);
+  const historyPollInterval = setInterval(pollHistory, 500);
+  historyPollInterval.unref?.();
 
   let historyDebounce: NodeJS.Timeout | null = null;
   const triggerHistoryPoll = () => {
+    if (disposed) return;
     if (historyDebounce) clearTimeout(historyDebounce);
     historyDebounce = setTimeout(pollHistory, 50);
   };
@@ -651,7 +660,7 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
   for (const dir of new Set([dirname(historyPath), leashDir(home)])) {
     try {
       if (existsSync(dir)) {
-        watch(dir, triggerHistoryPoll);
+        watchers.push(watch(dir, triggerHistoryPoll));
       }
     } catch {
       /* missing dir is normal */
@@ -1885,9 +1894,36 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
     }
   }, 300);
   capabilitiesWarmupTimer.unref?.();
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    if (timer) clearTimeout(timer);
+    if (historyDebounce) clearTimeout(historyDebounce);
+    clearTimeout(capabilitiesWarmupTimer);
+    clearInterval(trustCheckpointInterval);
+    clearInterval(historyPollInterval);
+    for (const watcher of watchers) {
+      try {
+        watcher.close();
+      } catch {
+        /* ignore watcher close error */
+      }
+    }
+    watchers.length = 0;
+    try {
+      broker.close();
+    } catch {
+      /* ignore broker close error */
+    }
+    try {
+      db.close();
+    } catch {
+      /* ignore db close error */
+    }
+  };
   nativeTheme.themeSource = readUiState(options.userData).theme ?? "system";
   publishStatus();
-  return { revokeAll, unlock, onLock, trayStatus, endGrant, endTemporary, setAutoAcceptMode: setAutoAcceptModeRuntime, disableAutoAcceptMode: disableAutoAcceptModeRuntime, setGodMode: setGodModeRuntime, disableGodMode: disableGodModeRuntime };
+  return { revokeAll, unlock, onLock, trayStatus, endGrant, endTemporary, setAutoAcceptMode: setAutoAcceptModeRuntime, disableAutoAcceptMode: disableAutoAcceptModeRuntime, setGodMode: setGodModeRuntime, disableGodMode: disableGodModeRuntime, dispose };
 }
 
 export type AllowDeniedMode = "allow_path" | "allow_command" | "trust_host" | "relax_secure_area";
