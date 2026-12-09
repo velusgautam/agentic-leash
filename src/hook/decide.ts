@@ -218,7 +218,11 @@ export function decide(req: HookRequest, grants: Grant[], opts: ExtendedDecideOp
     const guardEgress = opts.guardEgressAfterSecret ?? true;
     if (guardEgress && (opts.afterSecret || req.afterSecret) && isEgressRequest(req)) {
       const trusted = isEgressDestinationTrusted(req, analysis, trustedHosts);
-      if (!trusted || contentFindings.length > 0) {
+      const targetExplicitlyAllowed =
+        commandExplicitlyAllowed ||
+        (Boolean(req.url) &&
+          sessionAllows.some((sa) => sameAgent(sa.agent) && sa.path === req.url));
+      if ((!trusted && !targetExplicitlyAllowed) || contentFindings.length > 0) {
         return { kind: "prompt" };
       }
     }
@@ -279,7 +283,11 @@ export function decide(req: HookRequest, grants: Grant[], opts: ExtendedDecideOp
   // A session that just read a secret asks before anything that can send it away to an untrusted host or with findings.
   if ((opts.afterSecret || req.afterSecret) && isEgressRequest(req)) {
     const trusted = isEgressDestinationTrusted(req, analysis, trustedHosts);
-    if (!trusted || contentFindings.length > 0) {
+    const targetExplicitlyAllowed =
+      commandExplicitlyAllowed ||
+      (Boolean(req.url) &&
+        sessionAllows.some((sa) => sameAgent(sa.agent) && sa.path === req.url));
+    if ((!trusted && !targetExplicitlyAllowed) || contentFindings.length > 0) {
       return { kind: "prompt" };
     }
   }

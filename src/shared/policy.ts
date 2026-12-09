@@ -8,7 +8,7 @@ import type { Access, HookRequest, PresetId, RequestPolicy } from "./types";
 
 export { APPROVAL_PRESETS, isPresetId, presetById, presetFromSeconds, presetLabel, SESSION_IDLE_S, SESSION_MAX_S, todayExpiry } from "./presets";
 
-export const AFTER_SECRET_MS = 15 * 60 * 1000;
+export const AFTER_SECRET_MS = 5 * 60 * 1000;
 
 /** A secret path, or a startup file being written. No parent-folder grant reaches these. */
 export function guardedKind(path: string, access: Access, home: string): string | null {
@@ -78,7 +78,9 @@ export function requestPolicy(
     return { ...base, kind: "other", label: "Pipe to shell", presets: ["once"], preset: "once", exact: true, risk: "high", reasons };
   }
   if (req.afterSecret && isEgressRequest(req)) {
-    reasons.unshift("This session read a secret in the last 15 minutes");
+    const mins = Math.max(1, Math.round(AFTER_SECRET_MS / 60_000));
+    const src = req.afterSecretSource ? ` (${req.afterSecretSource.split("/").pop() || req.afterSecretSource})` : "";
+    reasons.unshift(`This session read a secret${src} in the last ${mins} minutes`);
     return { ...base, kind: "egress", label: null, presets: ["once", "session"], preset: "once", risk: "high", reasons };
   }
   if (findings.length > 0) {

@@ -44,6 +44,8 @@ export interface HookRequest {
   sessionId?: string;
   /** This agent session read a secret recently, so network calls ask first. */
   afterSecret?: boolean;
+  /** Path of the most recent secret file read that armed `afterSecret`, if known. */
+  afterSecretSource?: string;
 }
 
 export interface AutoAcceptModeState {

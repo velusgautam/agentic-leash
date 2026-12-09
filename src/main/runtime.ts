@@ -51,6 +51,7 @@ import {
   listSessionAllows,
   listValueExceptions,
   openGrantsDb,
+  latestSecretTouch,
   readSecretSince,
   recordApproval,
   revokeSessionAllow,
@@ -373,13 +374,16 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
     const contentGuards = getContentGuardSettings(db);
     const trustedHosts = getTrustedHosts(db);
     const contentFindings = scanRequestFindings(request);
-    const reqWithSecret =
+    const since = now - AFTER_SECRET_MS;
+    const isAfterSecret =
       guards.egressAfterSecret &&
       isEgressRequest(request) &&
       !request.afterSecret &&
-      readSecretSince(db, request.agent, request.sessionId, now - AFTER_SECRET_MS)
-        ? { ...request, afterSecret: true }
-        : request;
+      readSecretSince(db, request.agent, request.sessionId, since);
+    const latestTouch = isAfterSecret ? latestSecretTouch(db, request.agent, request.sessionId, since) : null;
+    const reqWithSecret = isAfterSecret
+      ? { ...request, afterSecret: true, ...(latestTouch?.sourcePath ? { afterSecretSource: latestTouch.sourcePath } : {}) }
+      : request;
     const verdict = decide(reqWithSecret, listGrants(db), {
       now,
       lockdown: getSetting(db, "lockdown", "0") === "1",
