@@ -97,13 +97,13 @@ export const allowLabel = (_scope: string | null, choice: PresetId, repo: string
   choice === "always" ? "Always allow folder" : allowText(choice, repo);
 
 export const Kbd = ({ children, className }: { children: string; className?: string }) => (
-  <kbd className={cn("inline-flex min-w-5 items-center justify-center rounded-md border border-current/20 bg-background/40 px-1.5 py-0.5 font-mono text-xs leading-none font-medium opacity-85", className)}>{children}</kbd>
+  <kbd className={cn("inline-flex min-w-5 shrink-0 items-center justify-center rounded-md border border-current/20 bg-current/8 px-1.5 py-0.5 font-mono text-xs leading-none font-medium opacity-85", className)}>{children}</kbd>
 );
 
 const RISK: Record<RiskLevel, { label: string; className: string; Icon: typeof ShieldCheck }> = {
-  low: { label: "Low risk", className: "border-emerald-500/35 bg-emerald-500/8 text-emerald-700 dark:text-emerald-300", Icon: ShieldCheck },
-  medium: { label: "Review access", className: "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300", Icon: TriangleAlert },
-  high: { label: "High risk", className: "border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300", Icon: ShieldAlert },
+  low: { label: "Low risk", className: "border-success/35 bg-success/8 text-success", Icon: ShieldCheck },
+  medium: { label: "Review access", className: "border-warning/35 bg-warning/10 text-warning", Icon: TriangleAlert },
+  high: { label: "High risk", className: "border-destructive/35 bg-destructive/10 text-destructive", Icon: ShieldAlert },
 };
 
 export function RiskNote({
@@ -299,7 +299,13 @@ export function AllowButtons({
     <div>
       <div
         className={cn("grid gap-2", presets.length === 4 ? "grid-cols-2" : undefined)}
-        style={presets.length === 4 ? undefined : { gridTemplateColumns: `repeat(${presets.length}, minmax(0, 1fr))` }}
+        style={
+          presets.length === 4
+            ? undefined
+            : presets.length === 3
+              ? { gridTemplateColumns: "minmax(0, 0.92fr) minmax(0, 1.24fr) minmax(0, 0.94fr)" }
+              : { gridTemplateColumns: `repeat(${presets.length}, minmax(0, 1fr))` }
+        }
       >
         {presets.map((id, index) => (
           <Button
@@ -307,10 +313,7 @@ export function AllowButtons({
             size="sm"
             variant={!isSecretsGroup && id === preferred ? (policy?.risk === "high" ? "destructive" : "default") : "outline"}
             disabled={disabled}
-            className={cn(
-              "min-w-0 gap-2 rounded-xl text-xs font-medium transition-colors duration-150 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:text-sm",
-              presets.length === 4 ? "h-10" : "h-11",
-            )}
+            className="h-10 min-w-0 gap-1.5 rounded-xl px-2.5 font-sans text-[13px] font-medium transition-colors duration-150 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             title={hintFor(id)}
             onMouseEnter={() => setHover(id)}
             onMouseLeave={() => setHover(null)}

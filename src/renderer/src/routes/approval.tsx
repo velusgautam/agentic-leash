@@ -153,9 +153,9 @@ export function ApprovalPage() {
 
   if (!current) {
     return (
-      <div className="drag-region flex h-dvh flex-col justify-center gap-2 bg-popover px-4 text-sm text-popover-foreground">
+      <div className="drag-region flex h-dvh flex-col justify-center gap-2 bg-popover px-4 font-sans text-sm text-popover-foreground">
         <div className="flex items-center gap-3">
-          <CheckCircle2 className="size-4 text-emerald-500" aria-hidden />
+          <CheckCircle2 className="size-4 text-success" aria-hidden />
           <p className="flex-1">No requests waiting.</p>
           <CloseButton />
         </div>
@@ -167,9 +167,9 @@ export function ApprovalPage() {
   const { request } = current;
   const riskBorderClass =
     currentIsSecrets || current.policy?.risk === "high"
-      ? "border-red-500/35"
+      ? "border-destructive/35"
       : current.policy?.risk === "medium" || current.matchedSecureArea
-        ? "border-amber-500/35"
+        ? "border-warning/35"
         : "border-border/70";
 
   return (
@@ -224,12 +224,26 @@ export function ApprovalPage() {
         />
       </div>
       {pending.length > 1 ? (
-        <div className="flex shrink-0 items-center gap-2 border-t border-border/60 px-4 py-2">
-          <p className="mr-auto text-xs text-muted-foreground tabular-nums">{pending.length} waiting:</p>
-          <Button size="sm" variant="ghost" className="h-8 rounded-lg text-xs" onClick={denyAll}>Deny all ({pending.length})</Button>
+        <div className="flex shrink-0 items-center gap-2 border-t border-border/60 bg-muted/25 px-4 py-2">
+          <p className="mr-auto text-xs font-medium text-muted-foreground tabular-nums">{pending.length} waiting</p>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-9 rounded-xl px-3 font-sans text-[13px] font-medium"
+            onClick={denyAll}
+          >
+            Deny all ({pending.length})
+          </Button>
           {!hasSecretsInBatch ? (
-            <Button size="sm" variant="outline" className="h-8 rounded-lg text-xs" disabled={!armed} onClick={allowAll}>
-              Allow all ({pending.length}) this session
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-9 rounded-xl px-3 font-sans text-[13px] font-medium"
+              title={`Allow all ${pending.length} waiting requests for this session`}
+              disabled={!armed}
+              onClick={allowAll}
+            >
+              Allow all ({pending.length})
             </Button>
           ) : (
             <span className="text-xs text-muted-foreground">Secrets in batch — decide individually</span>
@@ -244,7 +258,7 @@ export function ApprovalPage() {
           ref={denyButtonRef}
           size="sm"
           variant={currentIsSecrets ? "destructive" : "outline"}
-          className="h-10 gap-2 rounded-xl px-3.5 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="h-10 gap-2 rounded-xl px-3.5 font-sans text-[13px] font-medium transition-colors duration-150 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           onClick={() => deny()}
         >
           <span>Deny</span>
