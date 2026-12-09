@@ -186,7 +186,10 @@ export function CustomSelect<T extends string = string>({
 
     if (event.key === "Escape") {
       event.preventDefault();
+      event.stopPropagation();
       closeMenu(true);
+    } else if (event.key === "Tab") {
+      closeMenu(false);
     } else if (event.key === "ArrowDown") {
       event.preventDefault();
       setFocusedIndex((prev) => Math.min(options.length - 1, prev + 1));
@@ -228,6 +231,7 @@ export function CustomSelect<T extends string = string>({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
+        aria-activedescendant={open && focusedIndex >= 0 ? `${listboxId}-opt-${focusedIndex}` : undefined}
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
         title={title}
@@ -281,8 +285,10 @@ export function CustomSelect<T extends string = string>({
                 return (
                   <button
                     key={opt.value}
+                    id={`${listboxId}-opt-${idx}`}
                     type="button"
                     role="option"
+                    tabIndex={-1}
                     aria-selected={isSelected}
                     data-option-index={idx}
                     onMouseEnter={() => setFocusedIndex(idx)}

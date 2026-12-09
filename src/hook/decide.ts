@@ -104,7 +104,13 @@ export function decide(req: HookRequest, grants: Grant[], opts: ExtendedDecideOp
   const allowedByCommandGrant = Boolean(
     command && live.some((grant) => grant.command != null && grant.command.trim() === command),
   );
+  const allowedBySessionCommandGrant = Boolean(
+    command &&
+      req.sessionId &&
+      live.some((grant) => grant.command != null && grant.command.trim() === command && grant.sessionId === req.sessionId),
+  );
   const commandExplicitlyAllowed = allowedByCommandRule || allowedByCommandGrant;
+  const commandAllowedAfterSecret = allowedByCommandRule || allowedBySessionCommandGrant;
 
   const sessionAllows = opts.sessionAllows ?? [];
   const exactTargetsCovered = (): boolean => {
@@ -219,9 +225,15 @@ export function decide(req: HookRequest, grants: Grant[], opts: ExtendedDecideOp
     if (guardEgress && (opts.afterSecret || req.afterSecret) && isEgressRequest(req)) {
       const trusted = isEgressDestinationTrusted(req, analysis, trustedHosts);
       const targetExplicitlyAllowed =
-        commandExplicitlyAllowed ||
+        commandAllowedAfterSecret ||
         (Boolean(req.url) &&
-          sessionAllows.some((sa) => sameAgent(sa.agent) && sa.path === req.url));
+          sessionAllows.some(
+            (sa) =>
+              sameAgent(sa.agent) &&
+              sa.path === req.url &&
+              (sa.expiresAt === null || sa.expiresAt > opts.now) &&
+              (!sa.sessionId || sa.sessionId === req.sessionId),
+          ));
       if ((!trusted && !targetExplicitlyAllowed) || contentFindings.length > 0) {
         return { kind: "prompt" };
       }
@@ -284,9 +296,15 @@ export function decide(req: HookRequest, grants: Grant[], opts: ExtendedDecideOp
   if ((opts.afterSecret || req.afterSecret) && isEgressRequest(req)) {
     const trusted = isEgressDestinationTrusted(req, analysis, trustedHosts);
     const targetExplicitlyAllowed =
-      commandExplicitlyAllowed ||
+      commandAllowedAfterSecret ||
       (Boolean(req.url) &&
-        sessionAllows.some((sa) => sameAgent(sa.agent) && sa.path === req.url));
+        sessionAllows.some(
+          (sa) =>
+            sameAgent(sa.agent) &&
+            sa.path === req.url &&
+            (sa.expiresAt === null || sa.expiresAt > opts.now) &&
+            (!sa.sessionId || sa.sessionId === req.sessionId),
+        ));
     if ((!trusted && !targetExplicitlyAllowed) || contentFindings.length > 0) {
       return { kind: "prompt" };
     }

@@ -91,6 +91,9 @@ export function PluginsPage() {
       setSearch(focus);
       setSelectedAgent("all");
       setFocusedPlugin(focus);
+    } else {
+      setSearch("");
+      setFocusedPlugin(null);
     }
     void loadPlugins();
   }, [searchParams?.focus]);

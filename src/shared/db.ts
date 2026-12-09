@@ -340,12 +340,31 @@ export function upsertGrant(db: DatabaseSync, grant: GrantWrite): number {
   return existing.id;
 }
 
-export function upsertCommandGrant(db: DatabaseSync, grant: { agent: string; command: string; createdAt: number; expiresAt: number | null }): number {
-  const existing = db
-    .prepare("SELECT id, created_at, expires_at FROM grants WHERE agent = ? AND command = ? AND path = '' AND command IS NOT NULL AND access = 'write' AND source = 'leash' ORDER BY id LIMIT 1")
-    .get(grant.agent, grant.command) as { id: number; created_at: number; expires_at: number | null } | undefined;
+export function upsertCommandGrant(
+  db: DatabaseSync,
+  grant: { agent: string; command: string; createdAt: number; expiresAt: number | null; sessionId?: string | null },
+): number {
+  const sid = grant.sessionId ?? null;
+  const existing = (
+    sid !== null
+      ? db
+          .prepare("SELECT id, created_at, expires_at FROM grants WHERE agent = ? AND command = ? AND path = '' AND command IS NOT NULL AND access = 'write' AND source = 'leash' AND session_id = ? ORDER BY id LIMIT 1")
+          .get(grant.agent, grant.command, sid)
+      : db
+          .prepare("SELECT id, created_at, expires_at FROM grants WHERE agent = ? AND command = ? AND path = '' AND command IS NOT NULL AND access = 'write' AND source = 'leash' AND session_id IS NULL ORDER BY id LIMIT 1")
+          .get(grant.agent, grant.command)
+  ) as { id: number; created_at: number; expires_at: number | null } | undefined;
   if (!existing) {
-    return insertGrant(db, { agent: grant.agent, path: "", access: "write", source: "leash", createdAt: grant.createdAt, expiresAt: grant.expiresAt, command: grant.command });
+    return insertGrant(db, {
+      agent: grant.agent,
+      path: "",
+      access: "write",
+      source: "leash",
+      createdAt: grant.createdAt,
+      expiresAt: grant.expiresAt,
+      command: grant.command,
+      sessionId: sid,
+    });
   }
   const expiresAt = existing.expires_at === null || grant.expiresAt === null ? null : Math.max(existing.expires_at, grant.expiresAt);
   if (expiresAt === existing.expires_at) return existing.id;
@@ -457,10 +476,10 @@ export function latestSecretTouch(
     const row = (
       sid !== null
         ? db
-            .prepare("SELECT ts, source_path FROM secret_touches WHERE agent = ? AND ts >= ? AND session_id = ? ORDER BY ts DESC LIMIT 1")
+            .prepare("SELECT ts, source_path FROM secret_touches WHERE agent = ? AND ts >= ? AND session_id = ? ORDER BY ts DESC, (source_path IS NOT NULL) DESC, id DESC LIMIT 1")
             .get(agent, since, sid)
         : db
-            .prepare("SELECT ts, source_path FROM secret_touches WHERE agent = ? AND ts >= ? ORDER BY ts DESC LIMIT 1")
+            .prepare("SELECT ts, source_path FROM secret_touches WHERE agent = ? AND ts >= ? ORDER BY ts DESC, (source_path IS NOT NULL) DESC, id DESC LIMIT 1")
             .get(agent, since)
     ) as { ts: number; source_path: string | null } | undefined;
     return row ? { ts: row.ts, sourcePath: row.source_path ?? null } : null;

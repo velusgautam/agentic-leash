@@ -947,7 +947,7 @@ function Appearance() {
         </div>
       </SettingsSection>
       <SettingsSection title="Interface">
-        <SettingsRow title="Contrast" description="Adjust the contrast of text and borders across the app." control={<Slider label="Contrast" value={prefs.contrast} min={50} max={200} onChange={(contrast) => update({ contrast })} />} />
+        <SettingsRow title="Contrast" description="Adjust the contrast of text and borders across the app." control={<Slider label="Contrast" value={prefs.contrast} min={85} max={130} onChange={(contrast) => update({ contrast })} />} />
         <SettingsRow title="Transparency" description="Higher values make the sidebar, menus and dialogs more solid." control={<Slider label="Glass opacity" value={prefs.glass} min={40} max={100} onChange={(glass) => update({ glass })} />} />
         <SettingsRow
           title="Density"

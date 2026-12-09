@@ -83,11 +83,11 @@ const BLOCKED_PATTERN = {
 
 function PromptChart({ days }: { days: DayStat[] }) {
   const [hover, setHover] = useState<number | null>(null);
-  const rawMax = Math.max(1, ...days.map((day) => day.auto + day.prompted + day.blocked));
+  const rawMax = Math.max(1, ...days.map((day) => day.auto + Math.max(day.prompted, day.blocked)));
   const yMax = Math.max(4, Math.ceil(rawMax / 4) * 4);
   const ticks = [yMax, Math.round(yMax * 0.75), Math.round(yMax * 0.5), Math.round(yMax * 0.25), 0];
   const shown = hover === null ? null : days[hover];
-  const hasAny = days.some((day) => day.auto + day.prompted + day.blocked > 0);
+  const hasAny = days.some((day) => day.auto + Math.max(day.prompted, day.blocked) > 0);
   const step = days.length > 10 ? Math.ceil(days.length / 6) : 1;
 
   return (
@@ -149,10 +149,11 @@ function PromptChart({ days }: { days: DayStat[] }) {
             aria-label={`Daily tool decisions, peak ${rawMax} total requests`}
           >
             {days.map((day, index) => {
-              const total = day.auto + day.prompted + day.blocked;
+              const approvedPrompts = Math.max(0, day.prompted - day.blocked);
+              const total = day.auto + approvedPrompts + day.blocked;
               const totalPct = total > 0 ? Math.max(3, (total / yMax) * 100) : 0;
               const autoPct = total > 0 ? (day.auto / total) * 100 : 0;
-              const promptedPct = total > 0 ? (day.prompted / total) * 100 : 0;
+              const promptedPct = total > 0 ? (approvedPrompts / total) * 100 : 0;
               const blockedPct = total > 0 ? (day.blocked / total) * 100 : 0;
               const isFocused = hover === index;
               return (
@@ -176,7 +177,7 @@ function PromptChart({ days }: { days: DayStat[] }) {
                     {day.blocked > 0 ? (
                       <div className="w-full bg-red-500/90" style={{ height: `${blockedPct}%`, ...BLOCKED_PATTERN }} />
                     ) : null}
-                    {day.prompted > 0 ? (
+                    {approvedPrompts > 0 ? (
                       <div className="w-full bg-sky-500/90" style={{ height: `${promptedPct}%`, ...PROMPTED_PATTERN }} />
                     ) : null}
                     {day.auto > 0 ? (

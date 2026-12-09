@@ -369,7 +369,7 @@ export async function handlePayload(options: {
   }
 
   const secretSourcePath =
-    request.access === "read"
+    request.access === "read" || Boolean(request.command)
       ? [...scannedSecretPaths][0] ?? request.paths.find((path) => isPathSecret(path, request.access)) ?? null
       : null;
   const secret = secretSourcePath !== null;

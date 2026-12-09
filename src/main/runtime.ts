@@ -1334,7 +1334,7 @@ export function startRuntime(options: { userData: string; openApproval: () => vo
       }
       const command = pending.request.command?.trim() ?? "";
       if (command) {
-        upsertCommandGrant(db, { agent: pending.request.agent, command, createdAt: now, expiresAt });
+        upsertCommandGrant(db, { agent: pending.request.agent, command, createdAt: now, expiresAt, sessionId });
       }
       broker.decide(id, { decision: "allow", ttlSeconds: ttl });
       releaseCovered();
