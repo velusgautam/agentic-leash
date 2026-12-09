@@ -13,6 +13,7 @@ import { DetailSplit } from "~/components/DetailSplit";
 import { PageHeader } from "~/components/settings";
 import { coveringGrant, EventDetail } from "~/components/EventDetail";
 import { IgnorePathModal } from "~/components/IgnorePathModal";
+import { CustomSelect, type SelectOption } from "~/components/ui/select";
 import { toast } from "~/components/ui/toast";
 import { isLoopbackNetTarget } from "../../../shared/noise";
 import { HISTORY_AGENT, visibleAgent } from "../../../shared/setup";
@@ -36,10 +37,10 @@ export function isProtectablePathRow(row: HistoryRow): boolean {
   return row.kind !== "net" && (row.path.startsWith("/") || row.path.startsWith("~"));
 }
 
-const PROTECT_RULES: { value: SecureAreaRule; label: string }[] = [
-  { value: "ask", label: "Ask" },
-  { value: "block", label: "Block" },
-  { value: "allow", label: "Allow" },
+const PROTECT_RULES: SelectOption<SecureAreaRule>[] = [
+  { value: "ask", label: "Ask", dot: "ask" },
+  { value: "block", label: "Block", dot: "block" },
+  { value: "allow", label: "Allow", dot: "allow" },
 ];
 
 export function ProtectPathModal({
@@ -144,7 +145,7 @@ export function ProtectPathModal({
                             <ScopeIcon className="size-3.5 text-muted-foreground" aria-hidden />
                             {choice.label}
                           </span>
-                          <span className="w-full truncate pl-5 font-mono text-[11px] text-muted-foreground" title={choice.path}>{choice.path}</span>
+                          <span className="w-full truncate pl-5 font-mono text-xs text-muted-foreground" title={choice.path}>{choice.path}</span>
                         </button>
                       );
                     })}
@@ -154,33 +155,29 @@ export function ProtectPathModal({
 
               <div className="grid grid-cols-2 gap-3">
                 <label className="block space-y-1 text-xs text-muted-foreground">
-                  <span className="font-medium text-foreground">Read rule</span>
-                  <select
-                    aria-label="Protect read rule"
-                    className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                  <span className="block font-medium text-foreground">Read rule</span>
+                  <CustomSelect
+                    ariaLabel="Protect read rule"
+                    size="md"
+                    className="w-full"
                     value={readRule}
-                    onChange={(e) => setReadRule(e.target.value as SecureAreaRule)}
-                  >
-                    {PROTECT_RULES.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
+                    onValueChange={setReadRule}
+                    options={PROTECT_RULES}
+                  />
                 </label>
                 <label className="block space-y-1 text-xs text-muted-foreground">
-                  <span className="font-medium text-foreground">Write rule</span>
-                  <select
-                    aria-label="Protect write rule"
-                    className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                  <span className="block font-medium text-foreground">Write rule</span>
+                  <CustomSelect
+                    ariaLabel="Protect write rule"
+                    size="md"
+                    className="w-full"
                     value={writeRule}
-                    onChange={(e) => setWriteRule(e.target.value as SecureAreaRule)}
-                  >
-                    {PROTECT_RULES.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
+                    onValueChange={setWriteRule}
+                    options={PROTECT_RULES}
+                  />
                 </label>
               </div>
-              <div className="space-y-0.5 text-[11px] text-muted-foreground">
+              <div className="space-y-0.5 text-xs text-muted-foreground">
                 <p>{describeRule(readRule, "read")}</p>
                 <p>{describeRule(writeRule, "write")}</p>
               </div>
@@ -278,10 +275,10 @@ export function LivePage() {
             <PageHeader
               title="Live activity"
               badge={
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 border border-success/20 px-2.5 py-0.5 text-xs font-medium text-success">
                   <span className="relative flex size-2">
-                    <span className={cn("absolute inline-flex size-full rounded-full bg-emerald-500/60", !frozen && "animate-ping")} />
-                    <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+                    <span className={cn("absolute inline-flex size-full rounded-full bg-success/60 motion-reduce:animate-none", !frozen && "animate-ping")} />
+                    <span className="relative inline-flex size-2 rounded-full bg-success" />
                   </span>
                   {frozen ? "Paused" : "Live"}
                 </span>
@@ -290,13 +287,13 @@ export function LivePage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="group h-8 rounded-lg border-border/70 bg-card/60 gap-1.5 px-3 text-xs font-medium transition-all duration-200"
+                  className="group h-8 rounded-lg border-border/70 bg-card/60 gap-1.5 px-3 text-xs font-medium transition-colors duration-200"
                   onClick={() => setFrozen(frozen ? null : live)}
                 >
                   {frozen ? (
-                    <Play className="size-3.5 text-muted-foreground group-hover:text-emerald-500 group-hover:fill-emerald-500/40 group-hover:scale-110 transition-all duration-200" aria-hidden />
+                    <Play className="size-3.5 text-muted-foreground group-hover:text-success group-hover:fill-success/40 group-hover:scale-110 transition-transform duration-200" aria-hidden />
                   ) : (
-                    <Pause className="size-3.5 text-muted-foreground group-hover:text-amber-500 group-hover:scale-110 transition-all duration-200" aria-hidden />
+                    <Pause className="size-3.5 text-muted-foreground group-hover:text-warning group-hover:scale-110 transition-transform duration-200" aria-hidden />
                   )}
                   <span>{frozen ? (newer > 0 ? `Resume · ${newer} new` : "Resume") : "Pause"}</span>
                 </Button>
@@ -318,7 +315,7 @@ export function LivePage() {
             </EmptyHeader>
           </Empty>
         ) : (
-          <div ref={parentRef} className="@container/list table-frame min-h-0 flex-1 overflow-y-auto rounded-xl border border-border/60 bg-card/40 shadow-xs/5">
+          <div ref={parentRef} className="@container/list table-frame neu-card min-h-0 flex-1 overflow-y-auto">
             <div role="list" style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
               {virtualizer.getVirtualItems().map((item) => {
                 const row = visible[item.index];

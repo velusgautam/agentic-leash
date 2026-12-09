@@ -26,7 +26,6 @@ export const CAPABILITY_AGENTS: { id: AgentId; label: string }[] = [
   { id: "cursor", label: "Cursor" },
   { id: "codex", label: "Codex" },
   { id: "gemini", label: "Gemini" },
-  { id: "hermes", label: "Hermes" },
 ];
 
 export function AgentFilterBar({
@@ -44,7 +43,7 @@ export function AgentFilterBar({
     <div
       role="tablist"
       aria-label="Filter by agent"
-      className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-border/70 bg-card/60 p-0.5 min-h-8"
+      className="segmented-track inline-flex flex-wrap items-center gap-0.5 p-1 min-h-9"
     >
       <button
         type="button"
@@ -52,7 +51,7 @@ export function AgentFilterBar({
         aria-selected={selectedAgent === "all"}
         onClick={() => onSelectAgent("all")}
         className={cn(
-          "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors cursor-pointer",
+          "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors cursor-pointer",
           selectedAgent === "all"
             ? "bg-accent font-medium text-foreground shadow-2xs"
             : "text-muted-foreground hover:text-foreground",
@@ -60,7 +59,7 @@ export function AgentFilterBar({
       >
         <span>All agents</span>
         {typeof totalCount === "number" ? (
-          <span className={cn("text-[10px] tabular-nums", selectedAgent === "all" ? "text-muted-foreground" : "text-muted-foreground/75")}>
+          <span className={cn("text-xs tabular-nums", selectedAgent === "all" ? "text-muted-foreground" : "text-muted-foreground/80")}>
             ({totalCount})
           </span>
         ) : null}
@@ -76,7 +75,7 @@ export function AgentFilterBar({
             aria-selected={active}
             onClick={() => onSelectAgent(agent.id)}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors cursor-pointer",
+              "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors cursor-pointer",
               active
                 ? "bg-accent font-medium text-foreground shadow-2xs"
                 : count === 0
@@ -87,7 +86,7 @@ export function AgentFilterBar({
             <AgentIcon agent={agent.id} className="size-3.5 shrink-0" />
             <span>{agent.label}</span>
             {typeof count === "number" ? (
-              <span className={cn("text-[10px] tabular-nums", active ? "text-muted-foreground" : "text-muted-foreground/75")}>
+              <span className={cn("text-xs tabular-nums", active ? "text-muted-foreground" : "text-muted-foreground/80")}>
                 ({count})
               </span>
             ) : null}
@@ -155,6 +154,9 @@ export function McpPage() {
   const [editingServer, setEditingServer] = useState<string | null>(null);
   const [form, setForm] = useState<ServerFormState>(EMPTY_FORM);
   const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; command?: string; url?: string; env?: string }>({});
+  const [saving, setSaving] = useState(false);
+  const [deletingServer, setDeletingServer] = useState<string | null>(null);
 
   const loadServers = async () => {
     try {
@@ -178,6 +180,7 @@ export function McpPage() {
     setEditingServer(null);
     setForm(EMPTY_FORM);
     setFormError("");
+    setFieldErrors({});
     setModalOpen(true);
   };
 
@@ -193,30 +196,47 @@ export function McpPage() {
       enabledAgents: server.enabledAgents ?? [],
     });
     setFormError("");
+    setFieldErrors({});
     setModalOpen(true);
   };
 
   const handleSaveServer = async () => {
+    const nextErrors: { name?: string; command?: string; url?: string; env?: string } = {};
     const trimmedName = form.name.trim();
     if (!trimmedName) {
-      setFormError("Server name is required");
-      return;
+      nextErrors.name = "Server name is required";
     }
 
     let parsedEnv: Record<string, string> | undefined = undefined;
-    if (form.env.trim()) {
+    if (form.type === "command" && form.env.trim()) {
       try {
         const parsed = JSON.parse(form.env);
         if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-          setFormError("Env must be a valid JSON object of key-value string pairs");
-          return;
+          nextErrors.env = "Env must be a valid JSON object of key-value string pairs";
+        } else {
+          parsedEnv = parsed as Record<string, string>;
         }
-        parsedEnv = parsed as Record<string, string>;
-      } catch (e) {
-        setFormError("Invalid JSON in Environment variables");
-        return;
+      } catch {
+        nextErrors.env = "Invalid JSON in Environment variables";
       }
     }
+
+    if (form.type === "url") {
+      if (!form.url.trim()) {
+        nextErrors.url = "URL is required for remote server";
+      }
+    } else if (!form.command.trim()) {
+      nextErrors.command = "Command is required for stdio server";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setFormError("");
+      return;
+    }
+
+    setFieldErrors({});
+    setFormError("");
 
     const payload: McpServerConfig = {
       name: trimmedName,
@@ -224,16 +244,8 @@ export function McpPage() {
     };
 
     if (form.type === "url") {
-      if (!form.url.trim()) {
-        setFormError("URL is required for remote server");
-        return;
-      }
       payload.url = form.url.trim();
     } else {
-      if (!form.command.trim()) {
-        setFormError("Command is required for stdio server");
-        return;
-      }
       payload.command = form.command.trim();
       const splitArgs = parseArgsInput(form.args);
       if (splitArgs.length > 0) {
@@ -244,6 +256,7 @@ export function McpPage() {
       }
     }
 
+    setSaving(true);
     try {
       await window.leash.saveMcpServer(payload);
       toast({
@@ -254,10 +267,13 @@ export function McpPage() {
       await loadServers();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleDeleteServer = async (serverName: string) => {
+    setDeletingServer(serverName);
     try {
       await window.leash.deleteMcpServer(serverName);
       toast({
@@ -270,6 +286,8 @@ export function McpPage() {
         title: "Error deleting server",
         description: err instanceof Error ? err.message : String(err),
       });
+    } finally {
+      setDeletingServer(null);
     }
   };
 
@@ -358,7 +376,7 @@ export function McpPage() {
               type="button"
               aria-label="Clear search"
               onClick={() => setSearch("")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="size-3.5" />
             </button>
@@ -368,7 +386,11 @@ export function McpPage() {
 
       {/* Grid of Servers */}
       {loading ? (
-        <div className="py-16 text-center text-sm text-muted-foreground">Loading MCP servers...</div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Loading MCP servers">
+          {[0, 1, 2, 3].map((idx) => (
+            <div key={idx} className="h-44 animate-pulse rounded-2xl border border-border/60 bg-card/50 p-5" />
+          ))}
+        </div>
       ) : filteredServers.length === 0 ? (
         <Empty className="rounded-xl border border-dashed border-border/80 p-8">
           <EmptyHeader>
@@ -408,34 +430,43 @@ export function McpPage() {
           {filteredServers.map((server) => (
             <div
               key={server.name}
-              className="flex flex-col justify-between rounded-xl border border-border/60 bg-card/40 p-4.5 transition-all duration-200 hover:border-border hover:bg-card/70 shadow-xs/5"
+              className="neu-card flex flex-col justify-between rounded-2xl p-5"
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex size-9 items-center justify-center rounded-lg border border-border/70 bg-muted/30 text-primary">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <div className={cn("icon-medallion shrink-0", server.url ? "icon-medallion-allow" : "icon-medallion-accent")}>
                       {server.url ? <Globe className="size-4.5" /> : <Terminal className="size-4.5" />}
                     </div>
-                    <div>
-                      <h3 className="text-sm font-semibold text-foreground tracking-tight">{server.name}</h3>
-                      <p className="font-mono text-xs text-muted-foreground truncate max-w-[260px]">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-sm font-semibold text-foreground tracking-tight truncate">{server.name}</h3>
+                      <p className="neu-well mt-1 rounded-lg px-2 py-0.5 font-mono text-xs text-muted-foreground break-all line-clamp-2">
                         {server.url || `${server.command} ${(server.args || []).join(" ")}`}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex shrink-0 items-center gap-1">
                     <Button
                       size="icon-sm"
                       variant="ghost"
+                      className="size-8"
                       onClick={() => openEditModal(server)}
+                      aria-label={`Edit ${server.name}`}
                       title="Edit MCP Server"
                     >
                       <Edit2 className="size-3.5 text-muted-foreground" />
                     </Button>
                     <ConfirmAction
                       trigger={
-                        <Button size="icon-sm" variant="ghost" title="Delete MCP Server">
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          className="size-8"
+                          disabled={deletingServer === server.name}
+                          aria-label={`Delete ${server.name}`}
+                          title="Delete MCP Server"
+                        >
                           <Trash2 className="size-3.5 text-destructive/80 hover:text-destructive" />
                         </Button>
                       }
@@ -452,16 +483,16 @@ export function McpPage() {
                 </div>
 
                 {server.env && Object.keys(server.env).length > 0 && (
-                  <div className="mt-3 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span className="font-medium text-foreground/70">Env vars:</span>
-                    <span className="font-mono">{Object.keys(server.env).join(", ")}</span>
+                  <div className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="font-medium text-foreground/80">Env vars:</span>
+                    <span className="font-mono break-all">{Object.keys(server.env).join(", ")}</span>
                   </div>
                 )}
               </div>
 
               {/* Agent Toggles */}
               <div className="mt-4 pt-3.5 border-t border-border/50">
-                <div className="text-[11px] font-medium text-muted-foreground mb-2">Agent Access:</div>
+                <div className="text-xs font-medium text-muted-foreground mb-2">Agent Access:</div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {CAPABILITY_AGENTS.map((agent) => {
                     const isEnabled = server.enabledAgents.includes(agent.id);
@@ -469,12 +500,13 @@ export function McpPage() {
                       <button
                         key={agent.id}
                         type="button"
+                        aria-pressed={isEnabled}
                         onClick={() => void handleToggleAgent(server.name, agent.id, isEnabled)}
                         className={cn(
-                          "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-all duration-150 cursor-pointer",
+                          "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium border transition-colors duration-150 cursor-pointer",
                           isEnabled
-                            ? "bg-primary/15 text-primary border border-primary/35 hover:bg-primary/25 shadow-xs/5"
-                            : "bg-muted/40 text-muted-foreground/60 border border-border/40 hover:bg-muted/70 hover:text-foreground",
+                            ? "bg-primary/15 text-foreground border-primary hover:bg-primary/25 shadow-xs/5"
+                            : "bg-muted/40 text-muted-foreground border-border/60 hover:bg-muted/70 hover:text-foreground",
                         )}
                         title={isEnabled ? `Enabled for ${agent.label}. Click to disable.` : `Disabled for ${agent.label}. Click to enable.`}
                       >
@@ -496,142 +528,195 @@ export function McpPage() {
         <AlertDialog.Portal>
           <AlertDialog.Backdrop className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] transition-opacity duration-150" />
           <AlertDialog.Viewport className="fixed inset-0 z-50 grid place-items-center p-4 overflow-y-auto">
-            <AlertDialog.Popup className="dialog-glass w-full max-w-lg rounded-2xl border border-border text-popover-foreground shadow-2xl p-6 transition-[opacity,scale] duration-150">
-              <AlertDialog.Title className="text-base font-semibold tracking-tight">
-                {editingServer ? `Edit MCP Server: ${editingServer}` : "Add MCP Server"}
-              </AlertDialog.Title>
-              <AlertDialog.Description className="text-xs text-muted-foreground mt-1">
-                Configure command or SSE/HTTP transport settings and enable agents.
-              </AlertDialog.Description>
+            <AlertDialog.Popup className="dialog-glass w-full max-w-lg overflow-hidden rounded-2xl border border-border text-popover-foreground shadow-2xl transition-[opacity,transform] duration-150">
+              <div className="p-6">
+                <AlertDialog.Title className="text-base font-semibold tracking-tight">
+                  {editingServer ? `Edit MCP Server: ${editingServer}` : "Add MCP Server"}
+                </AlertDialog.Title>
+                <AlertDialog.Description className="text-xs text-muted-foreground mt-1">
+                  Configure command or SSE/HTTP transport settings and enable agents.
+                </AlertDialog.Description>
 
-              {formError && (
-                <div className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                  {formError}
-                </div>
-              )}
-
-              <div className="mt-4 space-y-3.5 text-xs">
-                <div>
-                  <label className="block font-medium text-foreground mb-1">Server Name</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. filesystem or github"
-                    value={form.name}
-                    disabled={!!editingServer}
-                    onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
-                    className="w-full rounded-md border border-border bg-card/60 px-3 py-1.5 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-medium text-foreground mb-1">Transport Type</label>
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={form.type === "command" ? "default" : "outline"}
-                      onClick={() => setForm((prev) => ({ ...prev, type: "command" }))}
-                      className="gap-1.5 flex-1"
-                    >
-                      <Terminal className="size-3.5" />
-                      Stdio Command
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={form.type === "url" ? "default" : "outline"}
-                      onClick={() => setForm((prev) => ({ ...prev, type: "url" }))}
-                      className="gap-1.5 flex-1"
-                    >
-                      <Globe className="size-3.5" />
-                      Remote URL (SSE / HTTP)
-                    </Button>
-                  </div>
-                </div>
-
-                {form.type === "command" ? (
-                  <>
-                    <div>
-                      <label className="block font-medium text-foreground mb-1">Command</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. npx or uvx or python3"
-                        value={form.command}
-                        onChange={(e) => setForm((prev) => ({ ...prev, command: e.target.value }))}
-                        className="w-full font-mono rounded-md border border-border bg-card/60 px-3 py-1.5 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-medium text-foreground mb-1">Arguments</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. -y @modelcontextprotocol/server-filesystem /path/to/dir"
-                        value={form.args}
-                        onChange={(e) => setForm((prev) => ({ ...prev, args: e.target.value }))}
-                        className="w-full font-mono rounded-md border border-border bg-card/60 px-3 py-1.5 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-medium text-foreground mb-1">Environment JSON</label>
-                      <textarea
-                        rows={3}
-                        placeholder='{ "API_KEY": "secret" }'
-                        value={form.env}
-                        onChange={(e) => setForm((prev) => ({ ...prev, env: e.target.value }))}
-                        className="w-full font-mono rounded-md border border-border bg-card/60 p-2.5 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    </div>
-                  </>
-                ) : (
-                  <div>
-                    <label className="block font-medium text-foreground mb-1">Server URL</label>
-                    <input
-                      type="url"
-                      placeholder="e.g. http://localhost:8000/sse"
-                      value={form.url}
-                      onChange={(e) => setForm((prev) => ({ ...prev, url: e.target.value }))}
-                      className="w-full font-mono rounded-md border border-border bg-card/60 px-3 py-1.5 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                    />
+                {formError && (
+                  <div className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                    {formError}
                   </div>
                 )}
 
-                <div>
-                  <label className="block font-medium text-foreground mb-1.5">Enabled on Agents</label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {CAPABILITY_AGENTS.map((agent) => {
-                      const checked = form.enabledAgents.includes(agent.id);
-                      return (
-                        <button
-                          key={agent.id}
-                          type="button"
-                          onClick={() => {
-                            setForm((prev) => ({
-                              ...prev,
-                              enabledAgents: checked
-                                ? prev.enabledAgents.filter((a) => a !== agent.id)
-                                : [...prev.enabledAgents, agent.id],
-                            }));
+                <div className="mt-4 space-y-3.5 text-xs">
+                  <div>
+                    <label htmlFor="mcp-server-name" className="block font-medium text-foreground mb-1">Server Name</label>
+                    <input
+                      id="mcp-server-name"
+                      type="text"
+                      placeholder="e.g. filesystem or github"
+                      value={form.name}
+                      disabled={!!editingServer || saving}
+                      aria-invalid={Boolean(fieldErrors.name)}
+                      aria-describedby={fieldErrors.name ? "mcp-server-name-error" : undefined}
+                      onChange={(e) => {
+                        setForm((prev) => ({ ...prev, name: e.target.value }));
+                        if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                      }}
+                      className="w-full rounded-lg border border-border bg-card/60 px-3 py-2 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+                    />
+                    {fieldErrors.name ? (
+                      <p id="mcp-server-name-error" className="mt-1 text-xs text-destructive">{fieldErrors.name}</p>
+                    ) : null}
+                  </div>
+
+                  <div>
+                    <span className="block font-medium text-foreground mb-1">Transport Type</span>
+                    <div className="flex gap-2" role="group" aria-label="Transport Type">
+                      <Button
+                        type="button"
+                        size="sm"
+                        aria-pressed={form.type === "command"}
+                        variant={form.type === "command" ? "default" : "outline"}
+                        onClick={() => {
+                          setForm((prev) => ({ ...prev, type: "command" }));
+                          setFieldErrors({});
+                        }}
+                        className="gap-1.5 flex-1"
+                      >
+                        <Terminal className="size-3.5" />
+                        Stdio Command
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        aria-pressed={form.type === "url"}
+                        variant={form.type === "url" ? "default" : "outline"}
+                        onClick={() => {
+                          setForm((prev) => ({ ...prev, type: "url" }));
+                          setFieldErrors({});
+                        }}
+                        className="gap-1.5 flex-1"
+                      >
+                        <Globe className="size-3.5" />
+                        Remote URL (SSE / HTTP)
+                      </Button>
+                    </div>
+                  </div>
+
+                  {form.type === "command" ? (
+                    <>
+                      <div>
+                        <label htmlFor="mcp-server-command" className="block font-medium text-foreground mb-1">Command</label>
+                        <input
+                          id="mcp-server-command"
+                          type="text"
+                          placeholder="e.g. npx or uvx or python3"
+                          value={form.command}
+                          disabled={saving}
+                          aria-invalid={Boolean(fieldErrors.command)}
+                          aria-describedby={fieldErrors.command ? "mcp-server-command-error" : undefined}
+                          onChange={(e) => {
+                            setForm((prev) => ({ ...prev, command: e.target.value }));
+                            if (fieldErrors.command) setFieldErrors((prev) => ({ ...prev, command: undefined }));
                           }}
-                          className={cn(
-                            "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium cursor-pointer transition-all",
-                            checked
-                              ? "bg-primary text-primary-foreground"
-                              : "bg-muted text-muted-foreground hover:bg-muted/80",
-                          )}
-                        >
-                          <AgentIcon agent={agent.id} className="size-3.5" />
-                          <span>{agent.label}</span>
-                        </button>
-                      );
-                    })}
+                          className="w-full font-mono rounded-lg border border-border bg-card/60 px-3 py-2 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                        />
+                        {fieldErrors.command ? (
+                          <p id="mcp-server-command-error" className="mt-1 text-xs text-destructive">{fieldErrors.command}</p>
+                        ) : null}
+                      </div>
+                      <div>
+                        <label htmlFor="mcp-server-args" className="block font-medium text-foreground mb-1">Arguments</label>
+                        <input
+                          id="mcp-server-args"
+                          type="text"
+                          placeholder="e.g. -y @modelcontextprotocol/server-filesystem /path/to/dir"
+                          value={form.args}
+                          disabled={saving}
+                          onChange={(e) => setForm((prev) => ({ ...prev, args: e.target.value }))}
+                          className="w-full font-mono rounded-lg border border-border bg-card/60 px-3 py-2 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="mcp-server-env" className="block font-medium text-foreground mb-1">Environment JSON</label>
+                        <textarea
+                          id="mcp-server-env"
+                          rows={3}
+                          placeholder='{ "API_KEY": "secret" }'
+                          value={form.env}
+                          disabled={saving}
+                          aria-invalid={Boolean(fieldErrors.env)}
+                          aria-describedby={fieldErrors.env ? "mcp-server-env-error" : undefined}
+                          onChange={(e) => {
+                            setForm((prev) => ({ ...prev, env: e.target.value }));
+                            if (fieldErrors.env) setFieldErrors((prev) => ({ ...prev, env: undefined }));
+                          }}
+                          className="w-full font-mono rounded-lg border border-border bg-card/60 p-2.5 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                        />
+                        {fieldErrors.env ? (
+                          <p id="mcp-server-env-error" className="mt-1 text-xs text-destructive">{fieldErrors.env}</p>
+                        ) : null}
+                      </div>
+                    </>
+                  ) : (
+                    <div>
+                      <label htmlFor="mcp-server-url" className="block font-medium text-foreground mb-1">Server URL</label>
+                      <input
+                        id="mcp-server-url"
+                        type="url"
+                        placeholder="e.g. http://localhost:8000/sse"
+                        value={form.url}
+                        disabled={saving}
+                        aria-invalid={Boolean(fieldErrors.url)}
+                        aria-describedby={fieldErrors.url ? "mcp-server-url-error" : undefined}
+                        onChange={(e) => {
+                          setForm((prev) => ({ ...prev, url: e.target.value }));
+                          if (fieldErrors.url) setFieldErrors((prev) => ({ ...prev, url: undefined }));
+                        }}
+                        className="w-full font-mono rounded-lg border border-border bg-card/60 px-3 py-2 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                      />
+                      {fieldErrors.url ? (
+                        <p id="mcp-server-url-error" className="mt-1 text-xs text-destructive">{fieldErrors.url}</p>
+                      ) : null}
+                    </div>
+                  )}
+
+                  <div>
+                    <span className="block font-medium text-foreground mb-1.5">Enabled on Agents</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {CAPABILITY_AGENTS.map((agent) => {
+                        const checked = form.enabledAgents.includes(agent.id);
+                        return (
+                          <button
+                            key={agent.id}
+                            type="button"
+                            aria-pressed={checked}
+                            onClick={() => {
+                              setForm((prev) => ({
+                                ...prev,
+                                enabledAgents: checked
+                                  ? prev.enabledAgents.filter((a) => a !== agent.id)
+                                  : [...prev.enabledAgents, agent.id],
+                              }));
+                            }}
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium border cursor-pointer transition-colors duration-150",
+                              checked
+                                ? "bg-primary/15 text-foreground border-primary"
+                                : "bg-muted text-muted-foreground border-border/60 hover:bg-muted/80",
+                            )}
+                          >
+                            <AgentIcon agent={agent.id} className="size-3.5" />
+                            <span>{agent.label}</span>
+                            {checked ? <Check className="size-3 text-primary" /> : null}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <div className="mt-6 flex justify-end gap-2">
-                <AlertDialog.Close render={<Button size="sm" variant="ghost" />}>Cancel</AlertDialog.Close>
-                <Button size="sm" onClick={() => void handleSaveServer()}>
-                  {editingServer ? "Save Changes" : "Add Server"}
+              <div className="flex justify-end gap-2 border-t border-border/60 bg-muted/30 px-6 py-4">
+                <AlertDialog.Close render={<Button size="sm" variant="ghost" disabled={saving} />}>Cancel</AlertDialog.Close>
+                <Button size="sm" disabled={saving} onClick={() => void handleSaveServer()}>
+                  {saving ? "Saving..." : editingServer ? "Save Changes" : "Add Server"}
                 </Button>
               </div>
             </AlertDialog.Popup>

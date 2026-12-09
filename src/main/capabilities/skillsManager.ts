@@ -20,7 +20,6 @@ export const CAPABILITY_AGENT_IDS: AgentId[] = [
   "cursor",
   "codex",
   "gemini",
-  "hermes",
 ];
 
 export const AGENT_SKILL_PATHS: Partial<Record<AgentId, (home: string) => string>> = {
@@ -29,7 +28,6 @@ export const AGENT_SKILL_PATHS: Partial<Record<AgentId, (home: string) => string
   "codex": (home) => join(home, ".codex/skills"),
   "gemini": (home) => join(home, ".agents/skills"),
   "cursor": (home) => join(home, ".cursor/skills"),
-  "hermes": (home) => join(home, ".hermes/skills"),
 };
 
 function canonicalDir(home: string): string {

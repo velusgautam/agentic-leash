@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { Dialog } from "@base-ui/react/dialog";
 import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, ArrowLeft, Database, Lock, LockOpen, RotateCw, Settings, ShieldOff, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Database, Lock, LockOpen, PanelLeftClose, PanelLeftOpen, RotateCw, Settings, ShieldOff, X } from "lucide-react";
 import { ConfirmAction, REVOKE_ALL_EFFECTS } from "~/components/ConfirmAction";
 import { AgentIcon, LeashMark } from "~/components/Icons";
 import { PageHeaderBannersContext, PageHeaderGlobalActionsContext } from "~/components/settings";
@@ -18,7 +19,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
-  SidebarRail,
+  useSidebar,
 } from "~/components/ui/sidebar";
 import { visibleAgent } from "../../../shared/setup";
 import type { HealthWarning } from "../../../shared/types";
@@ -44,10 +45,10 @@ function GlobalActions({
       <Button
         size="sm"
         variant={lockdown ? "destructive" : "outline"}
-        className={`group h-8 rounded-lg gap-1.5 px-2.5 text-xs font-medium transition-all duration-200 ${
+        className={`group h-8 rounded-lg gap-1.5 px-2.5 text-xs font-medium transition-colors duration-200 ${
           lockdown
-            ? "border-destructive bg-destructive text-white hover:bg-destructive/90 hover:text-white shadow-xs shadow-destructive/20"
-            : "border-border/70 bg-card/60 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-500/40 hover:bg-rose-500/10"
+            ? "border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-xs"
+            : "border-border/70 bg-card/60 text-muted-foreground hover:text-destructive hover:border-destructive/40 hover:bg-destructive/10"
         }`}
         onClick={() => {
           if (lockdown) {
@@ -61,9 +62,9 @@ function GlobalActions({
         title={lockdown ? "Lockdown is active. Click to end and restore grants." : "Pause active grants and block all agent calls"}
       >
         {lockdown ? (
-          <Lock className="size-3.5 text-white animate-pulse group-hover:scale-110 transition-transform duration-200" />
+          <Lock className="size-3.5 text-destructive-foreground animate-pulse motion-reduce:animate-none group-hover:scale-110 transition-transform duration-200" />
         ) : (
-          <LockOpen className="size-3.5 text-muted-foreground group-hover:text-rose-500 group-hover:scale-110 transition-all duration-200" />
+          <LockOpen className="size-3.5 text-muted-foreground group-hover:text-destructive group-hover:scale-110 transition-[color,transform] duration-200" />
         )}
         <span>{lockdown ? "Locked down" : "Lockdown"}</span>
       </Button>
@@ -80,11 +81,11 @@ function RevokeAll({ count }: { count: number }) {
         <Button
           size="sm"
           variant="ghost"
-          className="group h-8 rounded-lg border border-border/70 bg-card/60 px-2.5 text-xs text-muted-foreground hover:border-rose-500/40 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 disabled:opacity-40 transition-all duration-200"
+          className="group h-8 rounded-lg border border-border/70 bg-card/60 px-2.5 text-xs text-muted-foreground hover:border-destructive/40 hover:text-destructive hover:bg-destructive/10 disabled:opacity-40 transition-colors duration-200"
           disabled={count === 0}
           title={count === 0 ? "No active grants to revoke" : `Revoke all ${count} grants`}
         >
-          <ShieldOff className="size-3.5 text-muted-foreground group-hover:text-rose-500 group-hover:scale-110 transition-all duration-200" />
+          <ShieldOff className="size-3.5 text-muted-foreground group-hover:text-destructive group-hover:scale-110 transition-[color,transform] duration-200" />
           <span>Revoke ({count})</span>
         </Button>
       }
@@ -112,7 +113,7 @@ function StatusPill({
         <span className="font-medium">Restart needed for {restart.map((r) => r.name).join(", ")}</span>
         <ConfirmAction
           trigger={
-            <button type="button" className="rounded px-1.5 py-0.5 text-[11px] font-medium bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-200">
+            <button type="button" className="min-h-8 rounded-lg px-2.5 py-1 text-xs font-medium bg-amber-500/20 hover:bg-amber-500/30 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               Restart
             </button>
           }
@@ -128,8 +129,8 @@ function StatusPill({
         />
         <button
           type="button"
-          aria-label="Dismiss"
-          className="text-muted-foreground hover:text-foreground"
+          aria-label="Dismiss restart notice"
+          className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={() => void window.leash.dismissRestart().then(onClearRestart)}
         >
           <X className="size-3.5" />
@@ -223,48 +224,69 @@ function StorageBanner() {
   );
 }
 
+function SidebarFoldButton({ className }: { className?: string }) {
+  const { isMobile, open, openMobile, toggleSidebar } = useSidebar();
+  const expanded = isMobile ? openMobile : open;
+  return (
+    <Button
+      type="button"
+      size="icon-sm"
+      variant="ghost"
+      onClick={toggleSidebar}
+      aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
+      aria-expanded={expanded}
+      title={expanded ? "Collapse sidebar" : "Expand sidebar"}
+      className={cn("no-drag size-8 shrink-0 rounded-lg text-muted-foreground hover:text-foreground", className)}
+    >
+      {expanded ? <PanelLeftClose className="size-4" aria-hidden /> : <PanelLeftOpen className="size-4" aria-hidden />}
+    </Button>
+  );
+}
+
 function MainNav({ pathname, agents }: { pathname: string; agents: readonly { id: string; label: string }[] }) {
   return (
     <>
       <SidebarGroup className="p-0">
         <SidebarMenu className="gap-1">
-          {MAIN_NAV.map(({ to, label, icon: Icon }) => (
-            <SidebarMenuItem key={to}>
-              <SidebarMenuButton className="group" isActive={pathname === to} render={<Link to={to} />}>
-                <Icon
-                  className={cn(
-                    "transition-all duration-200",
-                    pathname === to ? "text-primary" : "text-muted-foreground group-hover:scale-110",
-                    to === "/live" && "group-hover:text-emerald-500",
-                    to === "/history" && "group-hover:text-sky-500",
-                    to === "/grants" && "group-hover:text-amber-500",
-                    to === "/insights" && "group-hover:text-purple-500",
-                    to === "/mcp" && "group-hover:text-cyan-500",
-                    to === "/skills" && "group-hover:text-violet-500",
-                    to === "/plugins" && "group-hover:text-pink-500",
-                  )}
-                />
-                <span className="transition-colors duration-200 group-hover:text-foreground">{label}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
+          {MAIN_NAV.map(({ to, label, icon: Icon, iconActive, iconHover }) => {
+            const active = pathname === to;
+            return (
+              <SidebarMenuItem key={to}>
+                <SidebarMenuButton
+                  className="group min-h-9 group-data-[collapsible=icon]:!size-10 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:mx-auto"
+                  isActive={active}
+                  tooltip={label}
+                  render={<Link to={to} />}
+                >
+                  <Icon
+                    className={cn(
+                      "size-4 shrink-0 group-data-[collapsible=icon]:size-5 transition-[color,transform] duration-150 group-hover:scale-105",
+                      active ? iconActive : cn("text-muted-foreground", iconHover),
+                    )}
+                  />
+                  <span className={cn("truncate group-data-[collapsible=icon]:hidden transition-colors duration-150 group-hover:text-foreground", active && "font-semibold text-foreground")}>{label}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            );
+          })}
         </SidebarMenu>
       </SidebarGroup>
       <div className="mx-1 mt-3 border-t border-sidebar-border" role="separator" />
       <SidebarGroup className="p-0">
-        <div className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">Agents</div>
+        <div className="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground group-data-[collapsible=icon]:hidden">Agents</div>
         <SidebarMenu className="gap-1">
           {agents.map(({ id, label }) => (
             <SidebarMenuItem key={id}>
               <SidebarMenuButton
-                className="group"
+                className="group min-h-9 group-data-[collapsible=icon]:!size-10 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:mx-auto"
                 isActive={pathname === `/agents/${id}`}
+                tooltip={label}
                 render={<Link to="/agents/$agentId" params={{ agentId: id }} />}
               >
-                <div className="flex size-4 shrink-0 items-center justify-center transition-transform duration-200 group-hover:scale-110">
+                <div className="flex size-4 shrink-0 items-center justify-center group-data-[collapsible=icon]:size-5 transition-transform duration-200 group-hover:scale-105">
                   <AgentIcon agent={id} />
                 </div>
-                <span className="transition-colors duration-200 group-hover:text-foreground">{label}</span>
+                <span className="truncate group-data-[collapsible=icon]:hidden transition-colors duration-200 group-hover:text-foreground">{label}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
@@ -279,22 +301,36 @@ function SettingsNav({ pathname }: { pathname: string }) {
     <SidebarGroup className="p-0">
       <SidebarMenu className="gap-1">
         <SidebarMenuItem>
-          <SidebarMenuButton render={<Link to="/live" />}>
-            <ArrowLeft />
-            <span>Back</span>
+          <SidebarMenuButton
+            className="group min-h-9 group-data-[collapsible=icon]:!size-10 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:mx-auto"
+            tooltip="Back"
+            render={<Link to="/dashboard" />}
+          >
+            <ArrowLeft className="size-4 shrink-0 text-muted-foreground transition-[color,transform] duration-150 group-hover:-translate-x-0.5 group-hover:text-primary group-data-[collapsible=icon]:size-5" />
+            <span className="truncate group-data-[collapsible=icon]:hidden transition-colors duration-150 group-hover:text-foreground">Back</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
-        {SETTINGS_SECTIONS.map(({ id, label, icon: Icon }) => (
-          <SidebarMenuItem key={id}>
-            <SidebarMenuButton
-              isActive={pathname === `/settings/${id}`}
-              render={<Link to="/settings/$section" params={{ section: id }} />}
-            >
-              <Icon />
-              <span>{label}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        ))}
+        {SETTINGS_SECTIONS.map(({ id, label, icon: Icon, iconActive, iconHover }) => {
+          const active = pathname === `/settings/${id}`;
+          return (
+            <SidebarMenuItem key={id}>
+              <SidebarMenuButton
+                className="group min-h-9 group-data-[collapsible=icon]:!size-10 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:mx-auto"
+                isActive={active}
+                tooltip={label}
+                render={<Link to="/settings/$section" params={{ section: id }} />}
+              >
+                <Icon
+                  className={cn(
+                    "size-4 shrink-0 group-data-[collapsible=icon]:size-5 transition-[color,transform] duration-150 group-hover:scale-105",
+                    active ? iconActive : cn("text-muted-foreground", iconHover),
+                  )}
+                />
+                <span className={cn("truncate group-data-[collapsible=icon]:hidden transition-colors duration-150 group-hover:text-foreground", active && "font-semibold text-foreground")}>{label}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          );
+        })}
       </SidebarMenu>
     </SidebarGroup>
   );
@@ -308,24 +344,34 @@ export function AppLayout() {
   );
 }
 
-const TAB_KEYS: Record<string, "/live" | "/history" | "/grants" | "/insights" | "/mcp" | "/skills" | "/plugins"> = {
-  "1": "/live",
-  "2": "/history",
-  "3": "/grants",
-  "4": "/insights",
-  "5": "/mcp",
-  "6": "/skills",
-  "7": "/plugins",
+const TAB_KEYS: Record<string, "/dashboard" | "/live" | "/history" | "/grants" | "/insights" | "/mcp" | "/skills" | "/plugins"> = {
+  "1": "/dashboard",
+  "2": "/live",
+  "3": "/history",
+  "4": "/grants",
+  "5": "/insights",
+  "6": "/mcp",
+  "7": "/skills",
+  "8": "/plugins",
 };
+
+const SIDEBAR_OPEN_STORAGE_KEY = "agentic-leash:sidebar-open";
+
+function readSidebarOpen(): boolean {
+  try {
+    const saved = localStorage.getItem(SIDEBAR_OPEN_STORAGE_KEY);
+    if (saved === "false") return false;
+  } catch {
+    /* ignore storage errors */
+  }
+  return true;
+}
 
 function AppShell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [palette, setPalette] = useState(false);
-  const [chrome, setChrome] = useState<{ fullScreen: boolean; topBarReveal: boolean }>(() => ({
-    fullScreen: window.innerHeight >= window.screen.height - 4,
-    topBarReveal: false,
-  }));
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(readSidebarOpen);
   const [restart, setRestart] = useState<{ name: string; kind: "gui" | "cli"; count: number }[]>([]);
   const [path, setPath] = useState("");
   const { status } = useSetup();
@@ -333,6 +379,15 @@ function AppShell() {
   const info = useAppInfo();
   const onSettings = pathname.startsWith("/settings");
   const shownAgents = AGENT_NAV.filter((item) => status?.agents.some((agent) => agent.id === item.id && visibleAgent(agent)));
+
+  const handleSidebarOpenChange = (open: boolean) => {
+    setSidebarOpen(open);
+    try {
+      localStorage.setItem(SIDEBAR_OPEN_STORAGE_KEY, String(open));
+    } catch {
+      /* ignore storage errors */
+    }
+  };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -344,43 +399,53 @@ function AppShell() {
         void navigate({ to: TAB_KEYS[event.key] });
       }
     };
-    const onWindowChrome = (event: Event) => {
-      const detail = (event as CustomEvent<{ fullScreen: boolean; topBarReveal: boolean }>).detail;
-      if (detail) setChrome(detail);
-    };
+    const onOpenPalette = () => setPalette(true);
     window.addEventListener("keydown", onKey);
-    window.addEventListener("leash:window-chrome", onWindowChrome);
+    window.addEventListener("leash:open-palette", onOpenPalette);
     const timer = window.setInterval(() => void window.leash.restartNeeded().then(setRestart), 2000);
     return () => {
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("leash:window-chrome", onWindowChrome);
+      window.removeEventListener("leash:open-palette", onOpenPalette);
       window.clearInterval(timer);
     };
   }, [navigate]);
+  useEffect(() => {
+    document.body.classList.toggle("lockdown-active", grants.lockdown);
+    return () => {
+      document.body.classList.remove("lockdown-active");
+    };
+  }, [grants.lockdown]);
   useEffect(() => {
     if (info?.build === "dev" && pathname !== "/approval") document.title = "Agentic Leash (dev)";
   }, [info, pathname]);
   useEffect(() => {
     if (pathname === "/approval") return;
     const go = () => void window.leash.takeNav().then((to) => {
-      if (to === "/grants") void navigate({ to: "/grants" });
+      if (to && typeof to === "string" && to.startsWith("/")) {
+        void navigate({ to: to as never });
+      }
     });
     go();
     return window.leash.onNavigate(go);
   }, [navigate, pathname]);
   if (pathname === "/approval") return <Outlet />;
   if (!status?.ready) return <SetupScreen />;
-  const headerGlobalActions = onSettings ? null : (
+  const headerGlobalActions = (
     <div className="flex items-center gap-2.5">
-      <StatusPill
-        lockdown={grants.lockdown}
-        restart={restart}
-        onClearRestart={() => setRestart([])}
-      />
-      <GlobalActions
-        count={grants.count}
-        lockdown={grants.lockdown}
-      />
+      <SidebarFoldButton className="md:hidden" />
+      {onSettings ? null : (
+        <>
+          <StatusPill
+            lockdown={grants.lockdown}
+            restart={restart}
+            onClearRestart={() => setRestart([])}
+          />
+          <GlobalActions
+            count={grants.count}
+            lockdown={grants.lockdown}
+          />
+        </>
+      )}
     </div>
   );
   const headerBanners = (
@@ -393,111 +458,136 @@ function AppShell() {
   return (
     <PageHeaderGlobalActionsContext.Provider value={headerGlobalActions}>
       <PageHeaderBannersContext.Provider value={headerBanners}>
-      <SidebarProvider className="h-dvh! min-h-0!" defaultOpen>
+      <SidebarProvider
+        className="h-dvh! min-h-0!"
+        style={{ "--sidebar-width": "14.75rem", "--sidebar-width-icon": "4rem" } as CSSProperties}
+        open={sidebarOpen}
+        onOpenChange={handleSidebarOpenChange}
+      >
         <Sidebar
           side="left"
-          collapsible="offcanvas"
+          collapsible="icon"
           aria-label={onSettings ? "Settings" : "Navigation"}
-          resizable={{ minWidth: 220, maxWidth: 360, storageKey: "agentic-leash:sidebar-width" }}
         >
-          <SidebarHeader className="gap-0 p-0">
-            {/* Dynamically expands to 56px only when hovering the top edge in macOS Fullscreen; 0px otherwise. Matches SidebarInset spacer. */}
-            <div
-              className={cn(
-                "drag-region shrink-0 transition-[height] duration-150 ease-out",
-                chrome.fullScreen && chrome.topBarReveal ? "h-14" : "h-0",
-              )}
-            />
-            <div
-              className={cn(
-                "drag-region flex h-16 shrink-0 border-b border-sidebar-border px-4",
-                chrome.fullScreen ? "items-center" : "items-end pb-2",
-              )}
-            >
-              <div className="flex w-full min-w-0 items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <LeashMark className="h-5 w-auto shrink-0" />
-                  <span className="truncate text-[15px] font-semibold tracking-tight text-foreground">Agentic Leash</span>
+          <SidebarHeader className="gap-0 overflow-visible p-0">
+            {/* Permanent 36px macOS chrome drag strip (VS Code / Cursor / Linear style) */}
+            <div className="drag-region h-9 shrink-0" aria-hidden="true" />
+            <div className="drag-region flex h-14 shrink-0 items-center justify-between overflow-visible border-b border-border/60 px-3.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2">
+              <div className="flex min-w-0 items-center gap-2.5 overflow-visible group-data-[collapsible=icon]:justify-center">
+                <LeashMark className="size-5 shrink-0" />
+                <div className="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
+                  <span className="whitespace-nowrap text-sm font-semibold tracking-tight text-foreground">Agentic Leash</span>
+                  <span className="text-xs font-medium text-muted-foreground">Beta</span>
                 </div>
-                <span className="shrink-0 rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary">
-                  Beta
-                </span>
               </div>
+              <SidebarFoldButton className="group-data-[collapsible=icon]:hidden" />
             </div>
           </SidebarHeader>
-          <SidebarContent className="px-3 py-3.5">{onSettings ? <SettingsNav pathname={pathname} /> : <MainNav pathname={pathname} agents={shownAgents} />}</SidebarContent>
+          <SidebarContent className="px-3 py-3.5 group-data-[collapsible=icon]:px-2">
+            <div className="hidden justify-center pb-1 group-data-[collapsible=icon]:flex">
+              <SidebarFoldButton />
+            </div>
+            {onSettings ? <SettingsNav pathname={pathname} /> : <MainNav pathname={pathname} agents={shownAgents} />}
+          </SidebarContent>
           {onSettings ? <UpdatePill toastsOnly /> : (
-            <SidebarFooter className="border-t border-sidebar-border px-3 py-3">
+            <SidebarFooter className="gap-2.5 border-t border-sidebar-border px-3 py-3 group-data-[collapsible=icon]:px-2">
+              <div
+                className="shield-beacon group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-0"
+                role="status"
+                aria-live="polite"
+                title={
+                  grants.lockdown
+                    ? "Lockdown Active · All agent calls blocked"
+                    : `${shownAgents.length} ${shownAgents.length === 1 ? "Agent" : "Agents"} Guarded · 100% Local`
+                }
+              >
+                <span className="shield-beacon-dot motion-reduce:animate-none" aria-hidden="true" />
+                <div className="min-w-0 flex flex-col group-data-[collapsible=icon]:hidden">
+                  <span className="truncate text-xs font-semibold text-foreground">
+                    {grants.lockdown
+                      ? "Lockdown Active"
+                      : `${shownAgents.length} ${shownAgents.length === 1 ? "Agent" : "Agents"} Guarded`}
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {grants.lockdown ? "All agent calls blocked" : "0 Leaks · 100% Local"}
+                  </span>
+                </div>
+              </div>
               <SidebarMenu className="gap-1">
-                <SidebarMenuItem className="flex items-center gap-2">
-                  <SidebarMenuButton className="min-w-0 flex-1" render={<Link to="/settings/$section" params={{ section: "general" }} />}>
-                    <Settings />
-                    <span>Settings</span>
+                <SidebarMenuItem className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
+                  <SidebarMenuButton
+                    className="group min-h-9 min-w-0 flex-1 group-data-[collapsible=icon]:!size-10 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:mx-auto"
+                    tooltip="Settings"
+                    render={<Link to="/settings/$section" params={{ section: "general" }} />}
+                  >
+                    <Settings className="size-4 shrink-0 text-muted-foreground transition-[color,transform] duration-150 group-hover:scale-105 group-hover:text-primary group-data-[collapsible=icon]:size-5" />
+                    <span className="truncate group-data-[collapsible=icon]:hidden transition-colors duration-150 group-hover:text-foreground">Settings</span>
                   </SidebarMenuButton>
-                  <UpdatePill />
+                  <span className="group-data-[collapsible=icon]:hidden">
+                    <UpdatePill />
+                  </span>
                 </SidebarMenuItem>
               </SidebarMenu>
             </SidebarFooter>
           )}
-          <SidebarRail />
         </Sidebar>
         <SidebarInset className="min-h-0 overflow-hidden">
-          <div
-            className={cn(
-              "drag-region shrink-0 transition-[height] duration-150 ease-out",
-              chrome.fullScreen && chrome.topBarReveal ? "h-14" : "h-0",
-            )}
-          />
+          <div className="drag-region h-9 shrink-0" aria-hidden="true" />
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <Outlet />
           </div>
         </SidebarInset>
-      {palette ? (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-24"
-          onClick={() => setPalette(false)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              setPalette(false);
-            }
-          }}
-        >
-          <form
-            className="dropdown-glass w-[32rem] rounded-xl border border-border p-3 shadow-lg"
-            onClick={(event) => event.stopPropagation()}
-            onSubmit={(event) => {
-              event.preventDefault();
-              const target = path.trim();
-              if (target) {
-                void window.leash.createGrant({ agent: "*", path: target, access: "write", ttlSeconds: 3600 }).then(
-                  () => toast({ title: "Granted write access", description: `${target} · all agents · 1 hour` }),
-                  (error: unknown) => toast({ title: "Couldn't grant access", description: error instanceof Error ? error.message : String(error), tone: "destructive" }),
-                );
-              }
-              setPalette(false);
-            }}
-          >
-            <input className="mb-2 w-full rounded-md border border-border bg-transparent px-2 py-1.5 text-sm" placeholder="Grant a folder path, then press Return" value={path} onChange={(event) => setPath(event.target.value)} autoFocus />
-            <div className="flex flex-col">
-              <Button type="submit" variant="ghost" className="justify-start">Grant folder for 1 hour</Button>
-              <Button type="button" variant="ghost" className="justify-start" onClick={() => { setPalette(false); void navigate({ to: "/grants" }); }}>Open Access</Button>
-              <Button type="button" variant="ghost" className="justify-start" onClick={() => { setPalette(false); void navigate({ to: "/agents/$agentId", params: { agentId: "claude-code" } }); }}>Jump to Claude</Button>
-              <ConfirmAction
-                trigger={<Button type="button" variant="ghost-destructive" className="justify-start">Revoke all</Button>}
-                title="Revoke all grants?"
-                description="Every agent loses the folder access it has now."
-                effects={REVOKE_ALL_EFFECTS}
-                confirmLabel="Revoke all"
-                onConfirm={() => {
+      <Dialog.Root open={palette} onOpenChange={setPalette}>
+        <Dialog.Portal>
+          <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+          <Dialog.Viewport className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-24">
+            <Dialog.Popup
+              aria-modal="true"
+              className="dropdown-glass w-[32rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-border p-3 text-popover-foreground shadow-2xl transition-[opacity,transform] duration-150 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0"
+            >
+              <Dialog.Title className="sr-only">Command palette</Dialog.Title>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const target = path.trim();
+                  if (target) {
+                    void window.leash.createGrant({ agent: "*", path: target, access: "write", ttlSeconds: 3600 }).then(
+                      () => toast({ title: "Granted write access", description: `${target} · all agents · 1 hour` }),
+                      (error: unknown) => toast({ title: "Couldn't grant access", description: error instanceof Error ? error.message : String(error), tone: "destructive" }),
+                    );
+                  }
                   setPalette(false);
-                  void (window.leash.revokeGrantsOnly?.() ?? window.leash.revokeAll()).then((result) => toastRevoked(result.revoked));
                 }}
-              />
-            </div>
-          </form>
-        </div>
-      ) : null}
+              >
+                <input
+                  aria-label="Grant a folder path or search commands"
+                  className="mb-2 h-9 w-full rounded-lg border border-border bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  placeholder="Grant a folder path, then press Return"
+                  value={path}
+                  onChange={(event) => setPath(event.target.value)}
+                  autoFocus
+                />
+                <div className="flex flex-col gap-0.5">
+                  <Button type="submit" variant="ghost" className="min-h-9 justify-start">Grant folder for 1 hour</Button>
+                  <Button type="button" variant="ghost" className="min-h-9 justify-start" onClick={() => { setPalette(false); void navigate({ to: "/grants" }); }}>Open Access</Button>
+                  <Button type="button" variant="ghost" className="min-h-9 justify-start" onClick={() => { setPalette(false); void navigate({ to: "/agents/$agentId", params: { agentId: "claude-code" } }); }}>Jump to Claude</Button>
+                  <ConfirmAction
+                    trigger={<Button type="button" variant="ghost-destructive" className="min-h-9 justify-start focus-visible:ring-2 focus-visible:ring-ring">Revoke all</Button>}
+                    title="Revoke all grants?"
+                    description="Every agent loses the folder access it has now."
+                    effects={REVOKE_ALL_EFFECTS}
+                    confirmLabel="Revoke all"
+                    onConfirm={() => {
+                      setPalette(false);
+                      void (window.leash.revokeGrantsOnly?.() ?? window.leash.revokeAll()).then((result) => toastRevoked(result.revoked));
+                    }}
+                  />
+                </div>
+              </form>
+            </Dialog.Popup>
+          </Dialog.Viewport>
+        </Dialog.Portal>
+      </Dialog.Root>
       <WelcomeDialog />
       <Toaster />
     </SidebarProvider>

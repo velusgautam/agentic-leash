@@ -9,19 +9,18 @@ import { Button } from "~/components/ui/button";
 import { useSetup } from "~/components/useSetup";
 import { SecureAreasManager } from "~/routes/grants";
 
-const HOOKS: Record<string, { title: string; id: "claude-code" | "cursor" | "codex" | "gemini" | "antigravity" | "hermes" }> = {
+const HOOKS: Record<string, { title: string; id: "claude-code" | "cursor" | "codex" | "gemini" | "antigravity" }> = {
   "claude-code": { title: "Claude hooks", id: "claude-code" },
   cursor: { title: "Cursor hooks", id: "cursor" },
   codex: { title: "Codex hooks", id: "codex" },
   gemini: { title: "Gemini CLI hooks", id: "gemini" },
   antigravity: { title: "Antigravity hooks", id: "antigravity" },
-  hermes: { title: "Hermes hooks", id: "hermes" },
 };
 
 function HookRows({ agents }: { agents: SetupAgent[] }) {
   const { run } = useSetup();
   const rows = agents.filter((agent) => agent.hooks !== null && agent.installed && agent.enabled);
-  if (!rows.length) return <SettingsRow title="Hooks" description="Hooks let Agentic Leash ask you before an agent reads or writes inside your Secure Areas. Claude, Cursor, Codex, Gemini, Antigravity, and Hermes are not on this Mac yet. This step can wait." />;
+  if (!rows.length) return <SettingsRow title="Hooks" description="Hooks let Agentic Leash ask you before an agent reads or writes inside your Secure Areas. Claude, Cursor, Codex, Gemini, and Antigravity are not on this Mac yet. This step can wait." />;
   return rows.map((agent) => {
     const hook = HOOKS[agent.id];
     if (!hook) return null;
@@ -67,13 +66,15 @@ export function SetupScreen() {
   };
 
   return (
-    <div className="flex h-dvh flex-col bg-background">
+    <div className="flex h-dvh flex-col bg-background font-sans">
       {/* Traffic lights sit in this strip and hide in fullscreen, so the brand stays left. */}
       <div className="drag-region h-13 shrink-0" />
       <div className="drag-region flex items-center gap-3 border-b border-border px-5 py-3">
-        <LeashMark className="h-7 w-auto shrink-0" />
+        <span className="icon-medallion icon-medallion-sm icon-medallion-accent shrink-0" aria-hidden="true">
+          <LeashMark className="size-4" />
+        </span>
         <span className="text-base font-semibold tracking-tight">Agentic Leash</span>
-        <span className="rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary">
+        <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-primary">
           Beta
         </span>
       </div>

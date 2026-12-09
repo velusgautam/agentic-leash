@@ -2,7 +2,7 @@ import { useState } from "react";
 import { EyeOff, KeyRound, ShieldQuestion, Undo2, X } from "lucide-react";
 import type { Grant, HistoryRow } from "../../../shared/types";
 import { ConfirmAction, grantEffects } from "~/components/ConfirmAction";
-import { KindBadge } from "~/components/EventRow";
+import { KindBadge, KindMedallion } from "~/components/EventRow";
 import { AGENT_LABELS, AgentIcon } from "~/components/Icons";
 import { IgnorePathModal } from "~/components/IgnorePathModal";
 import { Button } from "~/components/ui/button";
@@ -41,10 +41,11 @@ export function EventDetail({
   const [ignoreOpen, setIgnoreOpen] = useState(false);
   const who = grant ? (grant.agent === "*" ? "All agents" : AGENT_LABELS[grant.agent] ?? grant.agent) : "";
   return (
-    <section className={cn("flex flex-col overflow-hidden", docked ? "min-h-0 flex-1" : "rounded-xl border border-border/60 bg-card/40")}>
-      <div className="space-y-3 border-b border-border/50 px-4 py-3">
+    <section className={cn("flex flex-col overflow-hidden", docked ? "min-h-0 flex-1" : "neu-card")}>
+      <div className="space-y-3.5 border-b border-border/50 px-5 py-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <KindMedallion kind={row.kind} sensitive={row.sensitive} />
             <KindBadge kind={row.kind} />
             <AgentIcon agent={row.agent} className="size-3.5" />
             <span>{AGENT_LABELS[row.agent] ?? row.agent}</span>
@@ -53,23 +54,25 @@ export function EventDetail({
           </div>
           {!docked && onClose ? (
             <Button
-              size="icon-micro"
+              size="icon"
               variant="ghost"
-              className="size-5 text-muted-foreground hover:text-foreground"
+              className="size-8 text-muted-foreground hover:text-foreground"
               aria-label="Close details"
               title="Close details (Esc)"
               onClick={onClose}
             >
-              <X className="size-3.5" />
+              <X className="size-4" />
             </Button>
           ) : null}
         </div>
         <div className="flex items-start justify-between gap-3">
-          <p className="min-w-0 flex-1 font-mono text-xs leading-relaxed break-all">{row.path}</p>
+          <div className="neu-well min-w-0 flex-1 px-3.5 py-2.5">
+            <p className="font-mono text-xs leading-relaxed break-all">{row.path}</p>
+          </div>
           <Button
             size="sm"
             variant="outline"
-            className="shrink-0"
+            className="h-8 shrink-0"
             onClick={() => setIgnoreOpen(true)}
           >
             <EyeOff className="size-3.5" aria-hidden />
@@ -82,8 +85,8 @@ export function EventDetail({
           initialPath={row.path}
           onIgnored={onIgnored}
         />
-        <div className="flex items-center gap-3 rounded-lg border border-border/60 bg-muted/30 px-3 py-2">
-          {grant ? <KeyRound className="size-4 shrink-0 text-emerald-500" aria-hidden /> : <ShieldQuestion className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
+        <div className="neu-well flex items-center gap-3 px-3.5 py-2.5">
+          {grant ? <KeyRound className="size-4 shrink-0 text-success" aria-hidden /> : <ShieldQuestion className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
           <div className="min-w-0 flex-1 text-xs">
             <div className="font-medium">{grant ? `Allowed by ${who} · ${grant.source === "leash" ? "Agentic Leash grant" : "agent config"}` : "No grant covers this"}</div>
             <div className="truncate font-mono text-muted-foreground" title={grant?.path}>{grant ? grant.path : "Monitored only"}</div>
@@ -121,7 +124,12 @@ export function EventDetail({
             <WriteDiff className={docked ? "min-h-0 flex-1" : undefined} path={row.path} before={text.before ?? ""} after={text.after ?? ""} />
           </>
         ) : (
-          <p className="px-4 py-4 text-sm text-muted-foreground">Loading the captured text.</p>
+          <div className="space-y-2.5 p-4" aria-label="Loading captured diff">
+            <div className="h-4 w-1/3 rounded-md bg-muted/70 animate-pulse motion-reduce:animate-none" />
+            <div className="h-3.5 w-full rounded-md bg-muted/50 animate-pulse motion-reduce:animate-none" />
+            <div className="h-3.5 w-5/6 rounded-md bg-muted/50 animate-pulse motion-reduce:animate-none" />
+            <div className="h-3.5 w-2/3 rounded-md bg-muted/50 animate-pulse motion-reduce:animate-none" />
+          </div>
         )
       ) : null}
     </section>

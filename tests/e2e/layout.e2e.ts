@@ -30,7 +30,7 @@ test("sidebar header and page header divider align across layouts and chrome sta
 
     // 1. Default desktop size (windowed)
     await win.setViewportSize({ width: 1440, height: 900 });
-    await expect(win.getByText("Live activity")).toBeVisible();
+    await expect(win.getByText("Security Overview")).toBeVisible();
     let m = await measureAlignment();
     expect(m.diff).toBeLessThanOrEqual(1);
     expect(m.brandTop).toBeGreaterThanOrEqual(32);
@@ -51,22 +51,22 @@ test("sidebar header and page header divider align across layouts and chrome sta
     expect(m.diff).toBeLessThanOrEqual(1);
     expect(m.brandTruncated).toBe(false);
 
-    // 4. Fullscreen (top bar revealed)
+    // 4. Fullscreen (static top bar strip stays aligned without layout jumping)
     await win.evaluate(() => {
       window.dispatchEvent(new CustomEvent("leash:window-chrome", { detail: { fullScreen: true, topBarReveal: true } }));
     });
     await win.waitForTimeout(250);
     m = await measureAlignment();
     expect(m.diff).toBeLessThanOrEqual(1);
-    expect(m.sidebarBottom).toBeGreaterThanOrEqual(118);
+    expect(m.sidebarBottom).toBeGreaterThanOrEqual(90);
 
-    // Reset to windowed and check other routes (Access, History, Settings)
+    // Reset to windowed and check other routes (Live, Access, History, Settings)
     await win.evaluate(() => {
       window.dispatchEvent(new CustomEvent("leash:window-chrome", { detail: { fullScreen: false, topBarReveal: false } }));
     });
     await win.waitForTimeout(200);
 
-    for (const label of ["Access", "History", "Settings"]) {
+    for (const label of ["Live", "Access", "History", "Settings"]) {
       await win.getByRole("link", { name: label, exact: true }).click();
       await win.waitForTimeout(150);
       m = await measureAlignment();

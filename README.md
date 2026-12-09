@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Zero-friction security &amp; live observability for AI coding agents on macOS.</strong><br/>
-  Let Claude, Cursor, Codex, Gemini CLI, Hermes, and Antigravity code at full speed — while your keys, secrets, and personal files stay protected.
+  Let Claude, Cursor, Codex, Gemini CLI, and Antigravity code at full speed — while your keys, secrets, and personal files stay protected.
 </p>
 
 <p align="center">
@@ -68,7 +68,6 @@ Or grab the signed & notarized `.dmg` from the [latest release](https://github.c
 | **Codex** | `PreToolUse` |
 | **Cursor** | `preToolUse`, `beforeReadFile`, `beforeShellExecution`, `beforeMCPExecution` |
 | **Gemini CLI** | `BeforeTool` |
-| **Hermes** | `pre_tool_call` |
 
 ---
 
@@ -138,7 +137,7 @@ Full control when you need to hit the brakes:
 
 ### 🧩 Skills, Plugins & MCP per Agent
 
-Browse and filter **Skills**, **Plugins**, and **MCP Servers** across **Claude Code**, **Antigravity**, **Cursor**, **Codex**, **Gemini CLI**, and **Hermes**, with per-agent skill usage counts.
+Browse and filter **Skills**, **Plugins**, and **MCP Servers** across **Claude Code**, **Antigravity**, **Cursor**, **Codex**, and **Gemini CLI**, with per-agent skill usage counts.
 
 ---
 
@@ -161,7 +160,6 @@ flowchart TB
     codex["Codex<br>PreToolUse"]
     cursor["Cursor<br>preToolUse · beforeReadFile<br>beforeShellExecution · beforeMCPExecution"]
     gemini["Gemini CLI<br>BeforeTool"]
-    hermes["Hermes<br>pre_tool_call"]
     hook["leash-hook<br>fail closed"]
     broker["Broker"]
     rules["Secure Areas · Guards<br>Session Allows · Lockdown"]
@@ -173,7 +171,6 @@ flowchart TB
     codex --> hook
     cursor --> hook
     gemini --> hook
-    hermes --> hook
     hook --> broker --> rules
     rules --> allow
     rules --> deny
@@ -198,7 +195,6 @@ flowchart TB
   classDef cursor fill:#1a2744,stroke:#7eb6ff,color:#fff
   classDef codex fill:#1a3324,stroke:#7dcea0,color:#fff
   classDef gemini fill:#2a1a3a,stroke:#d7a3ff,color:#fff
-  classDef hermes fill:#3a2a14,stroke:#f0c36a,color:#fff
   classDef core fill:#3a1214,stroke:#ff8a7a,color:#fff
   classDef ok fill:#12301c,stroke:#86efac,color:#fff
   classDef no fill:#3f1515,stroke:#fca5a5,color:#fff
@@ -208,7 +204,6 @@ flowchart TB
   class cursor cursor
   class codex codex
   class gemini gemini
-  class hermes hermes
   class hook,broker,rules,popup core
   class allow ok
   class deny no

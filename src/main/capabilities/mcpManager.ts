@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { homeDir, leashDir } from "../../shared/constants";
 import type { AgentId, McpServerConfig } from "../../shared/types";
 
-const SUPPORTED_AGENTS: AgentId[] = ["claude-code", "antigravity", "cursor", "gemini", "codex", "hermes"];
+const SUPPORTED_AGENTS: AgentId[] = ["claude-code", "antigravity", "cursor", "gemini", "codex"];
 
 function registryPath(home: string): string {
   return join(leashDir(home), "mcp-registry.json");
@@ -21,8 +21,6 @@ export function agentMcpPath(agent: AgentId, home = homeDir()): string | null {
       return join(home, ".gemini/settings.json");
     case "codex":
       return join(home, ".codex/config.toml");
-    case "hermes":
-      return join(home, ".hermes/mcp.json");
     default:
       return null;
   }

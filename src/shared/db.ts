@@ -105,7 +105,8 @@ CREATE TABLE IF NOT EXISTS secret_touches (
   id INTEGER PRIMARY KEY,
   agent TEXT NOT NULL,
   session_id TEXT,
-  ts INTEGER NOT NULL
+  ts INTEGER NOT NULL,
+  source_path TEXT
 );
 CREATE INDEX IF NOT EXISTS secret_touches_lookup ON secret_touches (agent, ts);
 CREATE TABLE IF NOT EXISTS secure_areas (
@@ -275,6 +276,10 @@ export function openGrantsDb(path: string): DatabaseSync {
   if (!ignoredCols.some((col) => col.name === "created_at")) {
     db.exec("ALTER TABLE ignored_noise ADD COLUMN created_at INTEGER");
   }
+  const secretTouchCols = db.prepare("PRAGMA table_info(secret_touches)").all() as { name: string }[];
+  if (!secretTouchCols.some((col) => col.name === "source_path")) {
+    db.exec("ALTER TABLE secret_touches ADD COLUMN source_path TEXT");
+  }
   ensureIgnored(db);
   ensureSafeCommandRules(db);
   ensureSecureAreas(db);
@@ -335,12 +340,31 @@ export function upsertGrant(db: DatabaseSync, grant: GrantWrite): number {
   return existing.id;
 }
 
-export function upsertCommandGrant(db: DatabaseSync, grant: { agent: string; command: string; createdAt: number; expiresAt: number | null }): number {
-  const existing = db
-    .prepare("SELECT id, created_at, expires_at FROM grants WHERE agent = ? AND command = ? AND path = '' AND command IS NOT NULL AND access = 'write' AND source = 'leash' ORDER BY id LIMIT 1")
-    .get(grant.agent, grant.command) as { id: number; created_at: number; expires_at: number | null } | undefined;
+export function upsertCommandGrant(
+  db: DatabaseSync,
+  grant: { agent: string; command: string; createdAt: number; expiresAt: number | null; sessionId?: string | null },
+): number {
+  const sid = grant.sessionId ?? null;
+  const existing = (
+    sid !== null
+      ? db
+          .prepare("SELECT id, created_at, expires_at FROM grants WHERE agent = ? AND command = ? AND path = '' AND command IS NOT NULL AND access = 'write' AND source = 'leash' AND session_id = ? ORDER BY id LIMIT 1")
+          .get(grant.agent, grant.command, sid)
+      : db
+          .prepare("SELECT id, created_at, expires_at FROM grants WHERE agent = ? AND command = ? AND path = '' AND command IS NOT NULL AND access = 'write' AND source = 'leash' AND session_id IS NULL ORDER BY id LIMIT 1")
+          .get(grant.agent, grant.command)
+  ) as { id: number; created_at: number; expires_at: number | null } | undefined;
   if (!existing) {
-    return insertGrant(db, { agent: grant.agent, path: "", access: "write", source: "leash", createdAt: grant.createdAt, expiresAt: grant.expiresAt, command: grant.command });
+    return insertGrant(db, {
+      agent: grant.agent,
+      path: "",
+      access: "write",
+      source: "leash",
+      createdAt: grant.createdAt,
+      expiresAt: grant.expiresAt,
+      command: grant.command,
+      sessionId: sid,
+    });
   }
   const expiresAt = existing.expires_at === null || grant.expiresAt === null ? null : Math.max(existing.expires_at, grant.expiresAt);
   if (expiresAt === existing.expires_at) return existing.id;
@@ -431,13 +455,49 @@ export function clearGodMode(db: DatabaseSync): void {
 
 export function recordSecretTouch(
   db: DatabaseSync,
-  touch: { agent: string; sessionId?: string; ts: number },
+  touch: { agent: string; sessionId?: string; ts: number; sourcePath?: string | null },
 ): void {
-  db.prepare("INSERT INTO secret_touches (agent, session_id, ts) VALUES (?, ?, ?)").run(
+  db.prepare("INSERT INTO secret_touches (agent, session_id, ts, source_path) VALUES (?, ?, ?, ?)").run(
     touch.agent,
     touch.sessionId ?? null,
     touch.ts,
+    touch.sourcePath ?? null,
   );
+}
+
+export function latestSecretTouch(
+  db: DatabaseSync,
+  agent: string,
+  sessionId: string | undefined,
+  since: number,
+): { ts: number; sourcePath: string | null } | null {
+  const sid = sessionId && sessionId.length > 0 ? sessionId : null;
+  try {
+    const row = (
+      sid !== null
+        ? db
+            .prepare("SELECT ts, source_path FROM secret_touches WHERE agent = ? AND ts >= ? AND session_id = ? ORDER BY ts DESC, (source_path IS NOT NULL) DESC, id DESC LIMIT 1")
+            .get(agent, since, sid)
+        : db
+            .prepare("SELECT ts, source_path FROM secret_touches WHERE agent = ? AND ts >= ? ORDER BY ts DESC, (source_path IS NOT NULL) DESC, id DESC LIMIT 1")
+            .get(agent, since)
+    ) as { ts: number; source_path: string | null } | undefined;
+    return row ? { ts: row.ts, sourcePath: row.source_path ?? null } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearSecretTouches(db: DatabaseSync, agent: string, sessionId?: string): number {
+  const sid = sessionId && sessionId.length > 0 ? sessionId : null;
+  try {
+    if (sid !== null) {
+      return Number(db.prepare("DELETE FROM secret_touches WHERE agent = ? AND session_id = ?").run(agent, sid).changes);
+    }
+    return Number(db.prepare("DELETE FROM secret_touches WHERE agent = ?").run(agent).changes);
+  } catch {
+    return 0;
+  }
 }
 
 export function pruneSecretTouches(db: DatabaseSync, olderThan: number): number {

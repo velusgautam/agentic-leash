@@ -23,7 +23,7 @@ export function PageHeader({
   const banners = useContext(PageHeaderBannersContext);
   return (
     <div className="shrink-0">
-      <div className="drag-region flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border/60 py-2.5">
+      <div className="drag-region flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/60">
         <div className="flex min-w-0 shrink-0 items-center gap-2.5">
           <h1 className="flex shrink-0 items-center gap-2.5 whitespace-nowrap text-lg font-semibold tracking-tight text-foreground">{title}</h1>
           {badge ? <span className="no-drag flex shrink-0 items-center">{badge}</span> : null}
@@ -37,7 +37,7 @@ export function PageHeader({
           ) : null}
         </div>
         {actions || globalActions ? (
-          <div className="no-drag ml-auto flex flex-wrap items-center justify-end gap-2">
+          <div className="no-drag ml-auto flex shrink-0 flex-nowrap items-center justify-end gap-2">
             {actions}
             {actions && globalActions ? <span className="h-4 w-px bg-border/60" aria-hidden /> : null}
             {globalActions}

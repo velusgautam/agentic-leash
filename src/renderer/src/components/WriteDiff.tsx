@@ -9,7 +9,7 @@ function PlainDiff({ patch }: { patch: string }) {
   return (
     <pre className="overflow-auto p-3 font-mono text-xs">
       {patch.split("\n").map((line, index) => (
-        <div key={index} className={line.startsWith("+") ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : line.startsWith("-") ? "bg-red-500/15 text-red-700 dark:text-red-300" : undefined}>
+        <div key={index} className={line.startsWith("+") ? "bg-success/15 text-success" : line.startsWith("-") ? "bg-destructive/15 text-destructive" : undefined}>
           {line || " "}
         </div>
       ))}
@@ -47,7 +47,7 @@ export function WriteDiff({ path, before, after, className }: { path: string; be
   if (!before && !after) return <p className="px-4 py-4 text-sm text-muted-foreground">No before or after text was captured for this write.</p>;
   if (!fileDiff || fileDiff.hunks.length === 0) return <PlainDiff patch={patch} />;
   return (
-    <div className={cn("overflow-auto", className ?? "max-h-[32rem]")}>
+    <div className={cn("neu-well overflow-auto font-mono", className ?? "max-h-[32rem]")}>
       <div className="sticky top-0 z-10 flex gap-2 border-b border-border/50 bg-card/90 px-3 py-2">
         <Button size="sm" variant="outline" onClick={() => setStyle((value) => (value === "unified" ? "split" : "unified"))}>
           {style === "unified" ? "Split" : "Unified"}
@@ -57,6 +57,7 @@ export function WriteDiff({ path, before, after, className }: { path: string; be
         </Button>
       </div>
       <DiffBoundary fallback={<PlainDiff patch={patch} />}>
+        {/* Keep disableWorkerPool for Electron CSP compatibility */}
         <FileDiff
           fileDiff={fileDiff}
           disableWorkerPool

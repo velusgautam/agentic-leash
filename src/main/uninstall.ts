@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { APP_NAME, leashDir } from "../shared/constants";
 import { writtenBackups } from "./backup";
@@ -18,14 +18,10 @@ function historyFiles(dir: string): string[] {
 
 export function uninstallLeftovers(options: LeftoverOptions): string[] {
   const home = options.home;
-  const hermesHooks = join(home, ".hermes/agent-hooks");
-  const hermesShared = existsSync(hermesHooks) && readdirSync(hermesHooks).some((name) => !name.startsWith("agentic-leash."));
   const library = (path: string) => join(home, "Library", path);
 
   return [
     ...writtenBackups(home),
-    join(hermesHooks, "agentic-leash.sh"),
-    ...(hermesShared ? [] : [hermesHooks]),
     leashDir(home),
     options.userData,
     ...(options.historyDir === options.systemHistory ? [] : historyFiles(options.historyDir)),
@@ -42,4 +38,41 @@ export function uninstallLeftovers(options: LeftoverOptions): string[] {
 
 export function removeLeftovers(paths: string[]): void {
   for (const path of paths) rmSync(path, { recursive: true, force: true });
+}
+
+export function cleanupLegacyHermes(home: string): void {
+  const hermesDir = join(home, ".hermes");
+  if (!existsSync(hermesDir)) return;
+
+  const configPath = join(hermesDir, "config.yaml");
+  try {
+    if (existsSync(configPath)) {
+      const text = readFileSync(configPath, "utf8");
+      if (text.includes("# agentic-leash:start") && text.includes("# agentic-leash:end")) {
+        const cleaned = text
+          .replace(/^[ \t]*# agentic-leash:start[\s\S]*?^[ \t]*# agentic-leash:end[ \t]*\r?\n?/gm, "")
+          .replace(/\n{3,}/g, "\n\n");
+        const next = cleaned.trim().length > 0 ? `${cleaned.trimEnd()}\n` : "";
+        if (next !== text) writeFileSync(configPath, next);
+      }
+    }
+  } catch {
+    /* ignore legacy hermes config cleanup errors */
+  }
+
+  try {
+    rmSync(join(hermesDir, "agent-hooks", "agentic-leash.sh"), { force: true });
+  } catch {
+    /* ignore legacy hermes hook script cleanup errors */
+  }
+
+  try {
+    for (const entry of readdirSync(hermesDir)) {
+      if (entry.startsWith("config.yaml.agentic-leash.bak")) {
+        rmSync(join(hermesDir, entry), { force: true });
+      }
+    }
+  } catch {
+    /* ignore legacy hermes backup cleanup errors */
+  }
 }

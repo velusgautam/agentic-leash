@@ -16,6 +16,7 @@ import {
   getSetting,
   getTrustedHosts,
   getValueExceptionHashes,
+  latestSecretTouch,
   listBlocks,
   listGrants,
   listRules,
@@ -29,15 +30,29 @@ import {
   touchGrants,
 } from "../shared/db";
 import { enabledIgnoredPrefixes } from "../shared/ignored";
-import { isSensitive } from "../shared/paths";
+import { isSensitive, normalise } from "../shared/paths";
 import { AFTER_SECRET_MS, isEgressRequest, SESSION_MAX_S } from "../shared/policy";
 import { matchSecureArea } from "../shared/secureAreas";
+import { secretKind } from "../shared/sensitive";
 import type { Access, ContentGuardLane, ContentGuardSettings, GuardSettings, HistoryEvent, HookRequest, SecureArea, SessionAllow, Verdict } from "../shared/types";
 import { decide, isDestructiveCommand } from "./decide";
 import { normaliseHook } from "./normalise";
 import { respond } from "./respond";
 
 export type HookAnswer = "allow" | "deny" | "timeout";
+
+const LOW_CONFIDENCE_TAINT_RULES = new Set(["high_entropy_secret", "jwt_token"]);
+const NON_SECRET_FILE_RE =
+  /(?:^|\/)(?:[^/]+\.(?:test|spec|stories|fixture|mock)\.[a-z0-9]+|[^/]+\.(?:md|mdx|txt|example|sample|lock|d\.ts|map)|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/i;
+
+function shouldTaintForFindings(path: string, findings: readonly ContentFinding[]): boolean {
+  const isNonSecretDocOrTest = NON_SECRET_FILE_RE.test(path);
+  return findings.some((f) => {
+    if (f.category !== "secret") return false;
+    if (isNonSecretDocOrTest && LOW_CONFIDENCE_TAINT_RULES.has(f.ruleId)) return false;
+    return true;
+  });
+}
 
 function laneForCategory(category: FindingCategory, guards: ContentGuardSettings): ContentGuardLane {
   if (category === "secret") return guards.secrets;
@@ -47,7 +62,7 @@ function laneForCategory(category: FindingCategory, guards: ContentGuardSettings
 }
 
 export async function handlePayload(options: {
-  entry: "claude" | "cursor" | "codex" | "gemini" | "antigravity" | "hermes";
+  entry: "claude" | "cursor" | "codex" | "gemini" | "antigravity";
   raw: unknown;
   db: DatabaseSync;
   now: number;
@@ -130,7 +145,7 @@ export async function handlePayload(options: {
     if (request.access === "read") {
       for (const path of request.paths) {
         const fileFindings = scanFileForFindings(path, scanOpts);
-        if (fileFindings.some((f) => f.category === "secret")) {
+        if (shouldTaintForFindings(path, fileFindings)) {
           preScannedSecretPaths.add(path);
         }
         addFindings(fileFindings, path);
@@ -140,7 +155,8 @@ export async function handlePayload(options: {
   const contentFindings = matchedFindings.map((item) => item.finding);
 
   if (guards.egressAfterSecret && isEgressRequest(request)) {
-    let seenSecret = readSecretSince(options.db, request.agent, request.sessionId, options.now - AFTER_SECRET_MS, options.historyDb);
+    const since = options.now - AFTER_SECRET_MS;
+    let seenSecret = readSecretSince(options.db, request.agent, request.sessionId, since, options.historyDb);
     if (!seenSecret && !options.historyDb) {
       const historyPath = options.historyPath ?? (process.env.AGENTIC_LEASH_HISTORY_DIR ? join(process.env.AGENTIC_LEASH_HISTORY_DIR, "history.db") : join(HISTORY_DIR, "history.db"));
       const fallbackPath = join(leashDir(options.home), "history.db");
@@ -149,7 +165,7 @@ export async function handlePayload(options: {
         let hDb: DatabaseSync | null = null;
         try {
           hDb = openHistoryDb(candidate, true);
-          if (readSecretSince(options.db, request.agent, request.sessionId, options.now - AFTER_SECRET_MS, hDb)) {
+          if (readSecretSince(options.db, request.agent, request.sessionId, since, hDb)) {
             seenSecret = true;
             break;
           }
@@ -164,7 +180,11 @@ export async function handlePayload(options: {
         }
       }
     }
-    if (seenSecret) request.afterSecret = true;
+    if (seenSecret) {
+      request.afterSecret = true;
+      const latest = latestSecretTouch(options.db, request.agent, request.sessionId, since);
+      if (latest?.sourcePath) request.afterSecretSource = latest.sourcePath;
+    }
   }
 
   let verdict: Verdict = decide(request, listGrants(options.db), {
@@ -219,14 +239,15 @@ export async function handlePayload(options: {
   const scannedSecretPaths = new Set<string>(isAllowed && request.access === "read" ? preScannedSecretPaths : []);
   if (isAllowed && request.access === "read" && contentGuards.secrets === "off") {
     for (const path of request.paths) {
-      if (scanFileForFindings(path, { categories: { secret: true }, exceptionHashes }).length > 0) {
+      const fileFindings = scanFileForFindings(path, { categories: { secret: true }, exceptionHashes });
+      if (shouldTaintForFindings(path, fileFindings)) {
         scannedSecretPaths.add(path);
       }
     }
   }
 
   const isPathSecret = (path: string, access: Access): boolean => {
-    if (scannedSecretPaths.has(path) || isSensitive(path, options.home)) return true;
+    if (scannedSecretPaths.has(path) || secretKind(normalise(path, options.home, options.home), options.home) !== null) return true;
     const match = matchSecureArea(path, access, options.home, secureAreas);
     if (!match || match.rule === "allow") return false;
     return (
@@ -347,13 +368,18 @@ export async function handlePayload(options: {
     }
   }
 
-  const secret = scannedSecretPaths.size > 0 || request.paths.some((path) => isPathSecret(path, request.access));
+  const secretSourcePath =
+    request.access === "read" || Boolean(request.command)
+      ? [...scannedSecretPaths][0] ?? request.paths.find((path) => isPathSecret(path, request.access)) ?? null
+      : null;
+  const secret = secretSourcePath !== null;
   if (isAllowed && secret) {
     try {
       recordSecretTouch(options.db, {
         agent: request.agent,
         sessionId: request.sessionId,
         ts: options.now,
+        sourcePath: secretSourcePath,
       });
     } catch (error) {
       recordHealthWarning(

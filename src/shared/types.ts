@@ -1,4 +1,4 @@
-export type AgentId = "claude-code" | "cursor" | "t3-code" | "codex" | "gemini" | "antigravity" | "hermes";
+export type AgentId = "claude-code" | "cursor" | "t3-code" | "codex" | "gemini" | "antigravity";
 export type Access = "read" | "write";
 export type Enforcement = "hook" | "rules" | "monitor-only";
 export type ThemeSource = "system" | "light" | "dark";
@@ -22,7 +22,7 @@ export interface Grant {
 export interface AllowRule {
   id: number;
   kind: "folder" | "command";
-  agent: "claude-code" | "cursor" | "codex" | "gemini" | "antigravity" | "hermes" | "*";
+  agent: "claude-code" | "cursor" | "codex" | "gemini" | "antigravity" | "*";
   value: string;
   createdAt: number;
 }
@@ -33,7 +33,7 @@ export interface ScheduledRevoke {
 }
 
 export interface HookRequest {
-  agent: "claude-code" | "cursor" | "codex" | "gemini" | "antigravity" | "hermes";
+  agent: "claude-code" | "cursor" | "codex" | "gemini" | "antigravity";
   event: string;
   tool: string;
   access: Access;
@@ -44,6 +44,8 @@ export interface HookRequest {
   sessionId?: string;
   /** This agent session read a secret recently, so network calls ask first. */
   afterSecret?: boolean;
+  /** Path of the most recent secret file read that armed `afterSecret`, if known. */
+  afterSecretSource?: string;
 }
 
 export interface AutoAcceptModeState {

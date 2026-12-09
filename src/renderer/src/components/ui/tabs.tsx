@@ -11,7 +11,7 @@ function TabsList({ className, ...props }: TabsPrimitive.List.Props) {
 }
 
 function TabsTab({ className, ...props }: TabsPrimitive.Tab.Props) {
-  return <TabsPrimitive.Tab className={cn("rounded-md px-2.5 py-1 text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring data-active:bg-accent data-active:font-medium data-active:text-foreground", className)} data-slot="tabs-tab" {...props} />;
+  return <TabsPrimitive.Tab className={cn("rounded-lg px-2.5 py-1 text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring data-active:bg-accent data-active:font-medium data-active:text-foreground", className)} data-slot="tabs-tab" {...props} />;
 }
 
 function TabsPanel({ className, ...props }: TabsPrimitive.Panel.Props) {
