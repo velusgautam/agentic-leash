@@ -142,10 +142,15 @@ export function CustomSelect<T extends string = string>({
     const handleScroll = (event: Event) => {
       const target = event.target as Node | null;
       if (target && menuRef.current?.contains(target)) return;
-      closeMenu(false);
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect || rect.bottom < 0 || rect.top > window.innerHeight) {
+        closeMenu(false);
+        return;
+      }
+      updatePosition();
     };
 
-    const handleResize = () => closeMenu(false);
+    const handleResize = () => updatePosition();
 
     document.addEventListener("mousedown", handleMouseDown, true);
     window.addEventListener("scroll", handleScroll, true);
@@ -155,7 +160,7 @@ export function CustomSelect<T extends string = string>({
       window.removeEventListener("scroll", handleScroll, true);
       window.removeEventListener("resize", handleResize);
     };
-  }, [closeMenu, open]);
+  }, [closeMenu, open, updatePosition]);
 
   React.useEffect(() => {
     if (!open) return;

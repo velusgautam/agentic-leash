@@ -239,6 +239,7 @@ export function ApprovalPage() {
               size="sm"
               variant="outline"
               className="h-9 rounded-xl px-3 font-sans text-[13px] font-medium"
+              aria-label={`Allow all (${pending.length}) this session`}
               title={`Allow all ${pending.length} waiting requests for this session`}
               disabled={!armed}
               onClick={allowAll}
