@@ -65,10 +65,10 @@ function Input({
       className={
         cn(
           !unstyled &&
-            "relative inline-flex w-full rounded-[11px] border border-input bg-background not-dark:bg-clip-padding text-sm text-foreground shadow-[var(--neu-inset)] ring-ring/24 transition-[border-color,box-shadow] duration-150 before:pointer-events-none before:absolute before:inset-0 before:rounded-[10px] has-focus-visible:has-aria-invalid:border-destructive/64 has-focus-visible:has-aria-invalid:ring-destructive/16 has-aria-invalid:border-destructive/36 has-focus-visible:border-ring has-autofill:bg-foreground/4 has-disabled:opacity-64 has-focus-visible:ring-2 dark:bg-input/32 dark:has-autofill:bg-foreground/8 dark:has-aria-invalid:ring-destructive/24",
+            "relative inline-flex w-full rounded-lg border border-input bg-background not-dark:bg-clip-padding text-sm text-foreground shadow-[var(--neu-inset)] ring-ring/24 transition-[border-color,box-shadow] duration-150 before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] has-focus-visible:has-aria-invalid:border-destructive/64 has-focus-visible:has-aria-invalid:ring-destructive/16 has-aria-invalid:border-destructive/36 has-focus-visible:border-ring has-autofill:bg-foreground/4 has-disabled:opacity-64 has-focus-visible:ring-2 dark:bg-input/32 dark:has-autofill:bg-foreground/8 dark:has-aria-invalid:ring-destructive/24",
           !unstyled &&
             size === "compact" &&
-            "rounded-[10px] before:rounded-[9px]",
+            "rounded-lg before:rounded-[calc(var(--radius-lg)-1px)]",
           font === "mono" && "font-mono tabular-nums",
           className,
         ) || undefined

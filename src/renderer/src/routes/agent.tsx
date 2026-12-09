@@ -318,7 +318,7 @@ function CoreInstructionsSection({ agentId }: { agentId: AgentId }) {
                       title={item.path}
                       onClick={() => handleSelectItem(item)}
                       className={cn(
-                        "inline-flex items-center rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer",
+                        "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer",
                         isSelected
                           ? "bg-primary text-primary-foreground"
                           : "bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground",

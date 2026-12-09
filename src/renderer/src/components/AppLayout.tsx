@@ -113,7 +113,7 @@ function StatusPill({
         <span className="font-medium">Restart needed for {restart.map((r) => r.name).join(", ")}</span>
         <ConfirmAction
           trigger={
-            <button type="button" className="min-h-8 rounded-md px-2.5 py-1 text-xs font-medium bg-amber-500/20 hover:bg-amber-500/30 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <button type="button" className="min-h-8 rounded-lg px-2.5 py-1 text-xs font-medium bg-amber-500/20 hover:bg-amber-500/30 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               Restart
             </button>
           }
@@ -130,7 +130,7 @@ function StatusPill({
         <button
           type="button"
           aria-label="Dismiss restart notice"
-          className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={() => void window.leash.dismissRestart().then(onClearRestart)}
         >
           <X className="size-3.5" />

@@ -487,7 +487,7 @@ export function SkillsPage() {
               aria-pressed={filter === "all"}
               onClick={() => setFilter("all")}
               className={cn(
-                "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors cursor-pointer",
+                "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors cursor-pointer",
                 filter === "all" ? "bg-accent font-medium text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -498,7 +498,7 @@ export function SkillsPage() {
               aria-pressed={filter === "standalone"}
               onClick={() => setFilter("standalone")}
               className={cn(
-                "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors cursor-pointer",
+                "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors cursor-pointer",
                 filter === "standalone" ? "bg-accent font-medium text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -509,7 +509,7 @@ export function SkillsPage() {
               aria-pressed={filter === "bundled"}
               onClick={() => setFilter("bundled")}
               className={cn(
-                "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors cursor-pointer",
+                "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors cursor-pointer",
                 filter === "bundled" ? "bg-accent font-medium text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -542,7 +542,7 @@ export function SkillsPage() {
               aria-pressed={effectiveSort === "usage"}
               onClick={() => setSortBy("usage")}
               className={cn(
-                "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors cursor-pointer",
+                "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors cursor-pointer",
                 effectiveSort === "usage"
                   ? "bg-accent font-medium text-foreground shadow-2xs"
                   : "text-muted-foreground hover:text-foreground",
@@ -555,7 +555,7 @@ export function SkillsPage() {
               aria-pressed={effectiveSort === "name"}
               onClick={() => setSortBy("name")}
               className={cn(
-                "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors cursor-pointer",
+                "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors cursor-pointer",
                 effectiveSort === "name"
                   ? "bg-accent font-medium text-foreground shadow-2xs"
                   : "text-muted-foreground hover:text-foreground",

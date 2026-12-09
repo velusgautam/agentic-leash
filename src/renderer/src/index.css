@@ -25,7 +25,7 @@
   --app-scrollbar-thumb-hover: rgb(24 23 20 / 28%);
 
   /* Geometry & Layout */
-  --control-radius: 0.6875rem; /* 11px squircle */
+  --control-radius: var(--radius-lg); /* 12px uniform control squircle */
   --sidebar-content-inset: 0.5rem;
   --sidebar-control-gap: 0.5rem;
   --sidebar-icon-color: color-mix(
@@ -706,7 +706,7 @@ code {
    ========================================================================== */
 
 .neu-card {
-  border-radius: 20px;
+  border-radius: var(--radius-2xl);
   border: 1px solid var(--contrast-border);
   background: linear-gradient(
     145deg,
@@ -722,7 +722,7 @@ code {
 }
 
 .neu-well {
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--contrast-border);
   background-color: var(--muted);
   box-shadow: var(--neu-inset);
@@ -742,7 +742,7 @@ code {
 .icon-medallion {
   width: 36px;
   height: 36px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -756,7 +756,7 @@ code {
 .icon-medallion-sm {
   width: 30px;
   height: 30px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
 
 .icon-medallion-accent {

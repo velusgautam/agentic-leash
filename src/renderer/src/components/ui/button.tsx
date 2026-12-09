@@ -17,12 +17,12 @@ const buttonVariants = cva(
     variants: {
       size: {
         compact:
-          "h-8 gap-1.5 rounded-[10px] px-2.5 text-xs before:rounded-[9px] [&_svg:not([class*='size-'])]:size-3.5",
+          "h-8 gap-1.5 rounded-lg px-2.5 text-xs before:rounded-[calc(var(--radius-lg)-1px)] [&_svg:not([class*='size-'])]:size-3.5",
         default: "h-9 px-3.5",
         icon: "size-9",
         "icon-lg": "size-10",
         "icon-micro":
-          "size-8 rounded-[9px] p-0 before:rounded-[8px] [&_svg:not([class*='size-'])]:size-3.5",
+          "size-8 rounded-lg p-0 before:rounded-[calc(var(--radius-lg)-1px)] [&_svg:not([class*='size-'])]:size-3.5",
         "icon-tiny": "size-8 p-0 [&_svg:not([class*='size-'])]:size-3.5",
         "icon-sm": "size-8",
         "icon-xl":
@@ -31,7 +31,7 @@ const buttonVariants = cva(
           "size-8 not-in-data-[slot=input-group]:[&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-10 px-4",
         micro:
-          "h-7 gap-1 rounded-[8px] px-2 text-xs before:rounded-[7px] [&_svg:not([class*='size-'])]:size-3.5",
+          "h-7 gap-1 rounded-sm px-2 text-xs before:rounded-[calc(var(--radius-sm)-1px)] [&_svg:not([class*='size-'])]:size-3.5",
         sm: "h-8 gap-1.5 px-3 text-xs",
         "sm-multiline":
           "min-h-8 gap-1.5 px-3 py-1.5 text-xs whitespace-normal",

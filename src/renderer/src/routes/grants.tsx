@@ -906,7 +906,7 @@ function GrantList({ grants, agent, sort, dir, onAgent, onSort, onRevoke }: { gr
               aria-pressed={agent === id}
               onClick={() => onAgent(id)}
               className={cn(
-                "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors",
+                "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors",
                 agent === id ? "bg-accent font-medium text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -926,7 +926,7 @@ function GrantList({ grants, agent, sort, dir, onAgent, onSort, onRevoke }: { gr
                 aria-label={active ? `${item.label}, ${dir === "desc" ? item.desc : item.asc}` : item.label}
                 onClick={() => onSort(item.key)}
                 className={cn(
-                  "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors",
+                  "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors",
                   active ? "bg-accent font-medium text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground",
                 )}
               >

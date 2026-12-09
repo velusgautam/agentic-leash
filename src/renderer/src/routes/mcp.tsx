@@ -51,7 +51,7 @@ export function AgentFilterBar({
         aria-selected={selectedAgent === "all"}
         onClick={() => onSelectAgent("all")}
         className={cn(
-          "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors cursor-pointer",
+          "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors cursor-pointer",
           selectedAgent === "all"
             ? "bg-accent font-medium text-foreground shadow-2xs"
             : "text-muted-foreground hover:text-foreground",
@@ -75,7 +75,7 @@ export function AgentFilterBar({
             aria-selected={active}
             onClick={() => onSelectAgent(agent.id)}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors cursor-pointer",
+              "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors cursor-pointer",
               active
                 ? "bg-accent font-medium text-foreground shadow-2xs"
                 : count === 0
