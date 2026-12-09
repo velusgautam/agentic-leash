@@ -25,7 +25,7 @@
   --app-scrollbar-thumb-hover: rgb(24 23 20 / 28%);
 
   /* Geometry & Layout */
-  --control-radius: var(--radius-lg); /* 12px uniform control squircle */
+  --control-radius: var(--radius-md); /* 8px native macOS control radius */
   --sidebar-content-inset: 0.5rem;
   --sidebar-control-gap: 0.5rem;
   --sidebar-icon-color: color-mix(
@@ -161,12 +161,12 @@
   --color-sidebar-row-selected: var(--sidebar-row-selected);
   --color-sidebar-border: var(--contrast-sidebar-border);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
   --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-2xl: calc(var(--radius) + 6px);
+  --radius-3xl: calc(var(--radius) + 8px);
 
   @keyframes skeleton {
     0%, 42% { opacity: 1; animation-timing-function: steps(4); }
@@ -271,7 +271,7 @@
 
 :root {
   color-scheme: light;
-  --radius: 0.75rem; /* 12px base -> rounded-2xl = 20px */
+  --radius: 0.5rem; /* 8px macOS base: sm=6px, md=8px, lg=10px, xl=12px, 2xl=14px */
 
   /* Nordic Birch & Warm Stone (Light) */
   --background: #f5f4f0;
@@ -706,7 +706,7 @@ code {
    ========================================================================== */
 
 .neu-card {
-  border-radius: var(--radius-2xl);
+  border-radius: var(--radius-xl);
   border: 1px solid var(--contrast-border);
   background: linear-gradient(
     145deg,
@@ -740,9 +740,9 @@ code {
 }
 
 .icon-medallion {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-lg);
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -17,12 +17,12 @@ const buttonVariants = cva(
     variants: {
       size: {
         compact:
-          "h-8 gap-1.5 rounded-lg px-2.5 text-xs before:rounded-[calc(var(--radius-lg)-1px)] [&_svg:not([class*='size-'])]:size-3.5",
+          "h-8 gap-1.5 rounded-md px-2.5 text-xs before:rounded-[calc(var(--radius-md)-1px)] [&_svg:not([class*='size-'])]:size-3.5",
         default: "h-9 px-3.5",
         icon: "size-9",
         "icon-lg": "size-10",
         "icon-micro":
-          "size-8 rounded-lg p-0 before:rounded-[calc(var(--radius-lg)-1px)] [&_svg:not([class*='size-'])]:size-3.5",
+          "size-8 rounded-md p-0 before:rounded-[calc(var(--radius-md)-1px)] [&_svg:not([class*='size-'])]:size-3.5",
         "icon-tiny": "size-8 p-0 [&_svg:not([class*='size-'])]:size-3.5",
         "icon-sm": "size-8",
         "icon-xl":

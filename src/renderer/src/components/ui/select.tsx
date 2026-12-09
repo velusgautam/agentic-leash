@@ -230,7 +230,7 @@ export function CustomSelect<T extends string = string>({
         onClick={() => (open ? closeMenu(false) : openMenu())}
         onKeyDown={handleKeyDown}
         className={cn(
-          "inline-flex items-center justify-between gap-2.5 rounded-lg border border-input bg-background px-3 text-left font-medium text-foreground shadow-[var(--neu-inset)] outline-none transition-[border-color,background-color,box-shadow] duration-150 hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50",
+          "inline-flex items-center justify-between gap-2.5 rounded-md border border-input bg-background px-3 text-left font-medium text-foreground shadow-[var(--neu-inset)] outline-none transition-[border-color,background-color,box-shadow] duration-150 hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50",
           size === "sm" ? "min-h-8 text-xs" : "min-h-9 text-sm",
           open && "border-primary",
           className,
@@ -268,7 +268,7 @@ export function CustomSelect<T extends string = string>({
                 left: menuPos.left,
                 minWidth: menuPos.minWidth,
               }}
-              className="z-50 flex max-h-[260px] flex-col gap-0.5 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
+              className="z-50 flex max-h-[260px] flex-col gap-0.5 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
             >
               {options.map((opt, idx) => {
                 const isSelected = opt.value === value;
