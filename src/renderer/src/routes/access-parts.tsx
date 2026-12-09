@@ -217,7 +217,9 @@ function VerdictBadge({ verdict }: { verdict: string }) {
   );
 }
 
-/** What Agentic Leash denies on its own: denied decision log, recent denials it remembers, and Never rules. */
+const RECENT_DENIED_WINDOW_MS = 10 * 60 * 1000;
+
+/** What Agentic Leash denies on its own: denied decision log (last 10 minutes), recent denials it remembers, and Never rules. */
 export function BlockedList() {
   const blocks = useLeashData(() => window.leash.listBlocks(), subscribeBlocks, NO_BLOCKS, 15_000);
   const [deniedDecisions, setDeniedDecisions] = useState<DecisionRow[]>([]);
@@ -226,7 +228,10 @@ export function BlockedList() {
   const loadDenied = useCallback(() => {
     void v11Bridge
       .listDeniedDecisions(200)
-      .then(setDeniedDecisions)
+      .then((rows) => {
+        const cutoff = Date.now() - RECENT_DENIED_WINDOW_MS;
+        setDeniedDecisions(rows.filter((row) => row.ts >= cutoff));
+      })
       .catch(() => {});
   }, []);
 
@@ -298,11 +303,11 @@ export function BlockedList() {
   return (
     <div className="space-y-6">
       <p className="px-3 text-xs leading-normal text-muted-foreground/80 sm:px-4">
-        Review denied or blocked calls below, grant one-click access or trust a host, or clear active blocks so the agent can ask again.
+        Showing denied or timed-out calls from the last 10 minutes (matching active denial memory). Older entries remain in the Log tab.
       </p>
-      <SettingsSection title="Denied & Blocked Requests">
+      <SettingsSection title="Denied & Blocked Requests (last 10 min)">
         {deniedDecisions.length === 0 ? (
-          <p className="px-4 py-3 text-xs text-muted-foreground">No denied or blocked requests recorded yet.</p>
+          <p className="px-4 py-3 text-xs text-muted-foreground">No denied or blocked requests in the last 10 minutes.</p>
         ) : (
           deniedDecisions.map((row) => {
             const target = decisionTarget(row);
