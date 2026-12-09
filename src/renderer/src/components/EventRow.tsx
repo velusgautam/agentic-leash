@@ -99,7 +99,7 @@ export function EventRow({
     : "grid-cols-[7.5rem_1rem_5.5rem_minmax(0,1fr)] @2xl/list:grid-cols-[7.5rem_8rem_5.5rem_minmax(0,1fr)]";
   const rowClass = cn(
     "group flex w-full min-h-11 items-center gap-2 px-3 py-1.5 rounded-xl transition-colors",
-    row.sensitive && "bg-destructive/6 shadow-[inset_3px_0_0_var(--color-destructive)]",
+    row.sensitive && "bg-destructive/6",
     selected && "bg-accent",
     onSelect && !selected && "hover:bg-accent/60",
   );
