@@ -324,7 +324,8 @@ function DayField({ label, value, onCommit, parse = parseRetentionDays }: { labe
   const commit = () => {
     const days = parse(text.trim());
     if (days === null) {
-      setError("Enter a valid number");
+      setText(String(value));
+      setError(`Enter a valid number (reverted to ${value})`);
       return;
     }
     setError(null);

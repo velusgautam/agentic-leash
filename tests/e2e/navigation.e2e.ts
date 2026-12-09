@@ -6,6 +6,9 @@ const SECTIONS = ["General", "Agents", "Monitoring & storage", "Hidden from hist
 test("sidebar navigates pages, agents and settings", async () => {
   const app = await launch();
   const win = await app.firstWindow();
+  await expect(win.getByText("Security Overview")).toBeVisible();
+
+  await win.getByRole("link", { name: "Live", exact: true }).click();
   await expect(win.getByText("Live activity")).toBeVisible();
 
   await win.getByRole("link", { name: "Access", exact: true }).click();
@@ -24,6 +27,6 @@ test("sidebar navigates pages, agents and settings", async () => {
   await expect(win.getByText("Copyright (c) 2026 T3 Tools Inc.")).toBeVisible();
 
   await win.getByRole("link", { name: "Back", exact: true }).click();
-  await expect(win.getByText("Live activity")).toBeVisible();
+  await expect(win.getByText("Security Overview")).toBeVisible();
   await app.close();
 });

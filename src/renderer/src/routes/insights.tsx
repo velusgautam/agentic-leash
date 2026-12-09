@@ -92,6 +92,7 @@ function PromptChart({ days }: { days: DayStat[] }) {
 
   return (
     <div className="px-4 py-4 sm:px-5">
+      <p className="mb-2 text-xs text-muted-foreground">Prompts you answered per day</p>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-4 text-xs">
           <span className="inline-flex items-center gap-1.5 text-foreground">
